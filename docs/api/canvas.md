@@ -1,0 +1,416 @@
+# `canvas`
+
+_Gerado por `src/.scripts/doc/generate.ts` a partir do código-fonte — não editar à mão._
+
+[← Índice da API](README.md)
+
+| Símbolo | Tipo | Resumo |
+|---|---|---|
+| [`CanvasLoop`](#canvasloop) | classe | Runs a `TCanvasProgram` on a canvas with a `FrameLoop`: sizes the canvas, creates the runtime, clears and draws each frame and feeds it the pointer and the accent color. It works on a `<canvas>` and on an `OffscreenCanvas` alike, so the same code runs on either thread. |
+| [`TCanvasContext`](#tcanvascontext) | tipo | The 2D context a program draws on: the one of a `<canvas>` on the main thread or of an `OffscreenCanvas` inside a worker. |
+| [`TCanvasSource`](#tcanvassource) | tipo | A drawing surface: a `<canvas>` or an `OffscreenCanvas`. |
+| [`TCanvasSize`](#tcanvassize) | tipo | Width and height in CSS pixels. |
+| [`TCanvasFrame`](#tcanvasframe) | tipo | What a program receives each frame. Sizes are in canvas pixels (CSS pixels times the program's `scale`). |
+| [`TCanvasRuntime`](#tcanvasruntime) | tipo | The state of one program on one canvas: draws frames and may react to the pointer. |
+| [`TCanvasProgram`](#tcanvasprogram) | tipo | A drawing program: a factory of runtimes, plus how it wants to be run. Make it pure so it works on both threads. |
+| [`TCanvasThread`](#tcanvasthread) | tipo | Where a canvas is being drawn. |
+| [`TCanvasWorkerRequest`](#tcanvasworkerrequest) | tipo | Messages the page sends to the worker. |
+| [`TCanvasWorkerResponse`](#tcanvasworkerresponse) | tipo | Messages the worker sends back. |
+| [`TCanvasReport`](#tcanvasreport) | tipo | What the host reports about a canvas every half second. |
+| [`TCanvasWorkerScope`](#tcanvasworkerscope) | tipo | The part of a worker's global scope that `CanvasUtils.serve` uses. |
+| [`TCanvasMountOptions`](#tcanvasmountoptions) | tipo | Options of `CanvasUtils.mount`. |
+| [`TCanvasMount`](#tcanvasmount) | tipo | A mounted canvas. |
+| [`CanvasUtils`](#canvasutils) | classe | Draws animated canvases off the main thread. `mount` puts a canvas in an element and, when the browser can, hands it to a Web Worker (`OffscreenCanvas`) so the drawing never competes with the interface; `serve` is the worker side. The page only sends small messages (pointer, click, color, size) and the worker draws by itself. Without worker support the same program runs on the main thread. |
+
+---
+
+## `CanvasLoop`
+
+classe · [src/canvas/model.ts:14](../../src/canvas/model.ts#L14)
+
+Runs a `TCanvasProgram` on a canvas with a `FrameLoop`: sizes the canvas, creates the runtime, clears and draws each frame and feeds it
+the pointer and the accent color. It works on a `<canvas>` and on an `OffscreenCanvas` alike, so the same code runs on either thread.
+
+```ts
+class CanvasLoop
+```
+
+**Exemplo**
+
+```ts
+const loop = new CanvasLoop(canvas, program, { width: 800, height: 600 }, { report: console.log })
+loop.pointer({ x: 10, y: 20 })
+loop.stop()
+```
+
+### Construtor
+
+#### `constructor(canvas: TCanvasSource, program: TCanvasProgram, size: TCanvasSize, options: { readonly animated?: boolean; readonly report?: (report: TFrameCostReport) => void } = {})`
+
+Starts drawing `program` on `canvas`. Throws if the canvas has no 2D context.
+
+### Métodos
+
+#### `resize(size: TCanvasSize): void`
+
+Resizes the canvas (CSS pixels) and restarts the program on the new size.
+
+#### `pointer(point: TPoint | undefined): void`
+
+Tells the program where the pointer is, in CSS pixels of the canvas, or `undefined` when it left.
+
+#### `press(point: TPoint): void`
+
+Tells the program the pointer was pressed at `point`, in CSS pixels of the canvas.
+
+#### `color(value: string): void`
+
+Sets the accent color the program receives.
+
+#### `setAnimated(value: boolean): void`
+
+Turns continuous drawing on or off.
+
+#### `stop(): void`
+
+Stops drawing.
+
+---
+
+## `TCanvasContext`
+
+tipo · [src/canvas/types.ts:4](../../src/canvas/types.ts#L4)
+
+The 2D context a program draws on: the one of a `<canvas>` on the main thread or of an `OffscreenCanvas` inside a worker.
+
+```ts
+type TCanvasContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
+```
+
+---
+
+## `TCanvasSource`
+
+tipo · [src/canvas/types.ts:7](../../src/canvas/types.ts#L7)
+
+A drawing surface: a `<canvas>` or an `OffscreenCanvas`.
+
+```ts
+type TCanvasSource = HTMLCanvasElement | OffscreenCanvas
+```
+
+---
+
+## `TCanvasSize`
+
+tipo · [src/canvas/types.ts:10](../../src/canvas/types.ts#L10)
+
+Width and height in CSS pixels.
+
+```ts
+type TCanvasSize = { … }
+```
+
+### Propriedades
+
+#### `readonly width: number`
+
+Width in CSS pixels.
+
+#### `readonly height: number`
+
+Height in CSS pixels.
+
+---
+
+## `TCanvasFrame`
+
+tipo · [src/canvas/types.ts:18](../../src/canvas/types.ts#L18)
+
+What a program receives each frame. Sizes are in canvas pixels (CSS pixels times the program's `scale`).
+
+```ts
+type TCanvasFrame = { … }
+```
+
+### Propriedades
+
+#### `readonly context: TCanvasContext`
+
+Where to draw.
+
+#### `readonly width: number`
+
+Canvas width in pixels.
+
+#### `readonly height: number`
+
+Canvas height in pixels.
+
+#### `readonly seconds: number`
+
+Seconds since the program started.
+
+#### `readonly deltaSeconds: number`
+
+Seconds since the previous frame.
+
+#### `readonly pointer: TPoint | undefined`
+
+Where the pointer is, in canvas pixels, or `undefined` when it left the page.
+
+#### `readonly color: string`
+
+The accent color read from the page (`--accent` by default).
+
+---
+
+## `TCanvasRuntime`
+
+tipo · [src/canvas/types.ts:36](../../src/canvas/types.ts#L36)
+
+The state of one program on one canvas: draws frames and may react to the pointer.
+
+```ts
+type TCanvasRuntime = { … }
+```
+
+### Propriedades
+
+#### `readonly frame: (frame: TCanvasFrame) => void`
+
+Draws one frame.
+
+#### `readonly pointerMove?: (point: TPoint, previous: TPoint | undefined) => void`
+
+The pointer moved to `point`; `previous` is where it was.
+
+#### `readonly pointerDown?: (point: TPoint) => void`
+
+The pointer was pressed at `point`.
+
+---
+
+## `TCanvasProgram`
+
+tipo · [src/canvas/types.ts:46](../../src/canvas/types.ts#L46)
+
+A drawing program: a factory of runtimes, plus how it wants to be run. Make it pure so it works on both threads.
+
+```ts
+type TCanvasProgram = { … }
+```
+
+### Propriedades
+
+#### `readonly create: (size: TCanvasSize) => TCanvasRuntime`
+
+Creates the runtime for a canvas of `size` (called again whenever the canvas is resized).
+
+#### `readonly scale?: number`
+
+Canvas pixels per CSS pixel; below `1` draws smaller and lets the browser scale up, which is cheap for soft backgrounds. Default `1`.
+
+#### `readonly framesPerSecond?: number`
+
+Cap on frames per second. Default: every frame.
+
+#### `readonly keepsPreviousFrame?: boolean`
+
+Skip clearing between frames, for trails. Default `false`.
+
+---
+
+## `TCanvasThread`
+
+tipo · [src/canvas/types.ts:58](../../src/canvas/types.ts#L58)
+
+Where a canvas is being drawn.
+
+```ts
+type TCanvasThread = 'worker' | 'main'
+```
+
+---
+
+## `TCanvasWorkerRequest`
+
+tipo · [src/canvas/types.ts:61](../../src/canvas/types.ts#L61)
+
+Messages the page sends to the worker.
+
+```ts
+type TCanvasWorkerRequest =
+| { readonly kind: 'start'; readonly canvas: OffscreenCanvas; readonly program: string; readonly size: TCanvasSize; readonly animated: boolean }
+| { readonly kind: 'resize'; readonly size: TCanvasSize }
+| { readonly kind: 'pointer'; readonly point: TPoint | undefined }
+| { readonly kind: 'press'; readonly point: TPoint }
+| { readonly kind: 'color'; readonly value: string }
+| { readonly kind: 'animated'; readonly value: boolean }
+| { readonly kind: 'stop' }
+```
+
+---
+
+## `TCanvasWorkerResponse`
+
+tipo · [src/canvas/types.ts:71](../../src/canvas/types.ts#L71)
+
+Messages the worker sends back.
+
+```ts
+type TCanvasWorkerResponse = ({ readonly kind: 'cost' } & TFrameCostReport) | { readonly kind: 'failure'; readonly message: string }
+```
+
+---
+
+## `TCanvasReport`
+
+tipo · [src/canvas/types.ts:74](../../src/canvas/types.ts#L74)
+
+What the host reports about a canvas every half second.
+
+```ts
+type TCanvasReport = TFrameCostReport & {
+	/** Messages the page has sent to the worker so far (always `0` on the main thread). */
+	readonly messagesSent: number;
+}
+```
+
+---
+
+## `TCanvasWorkerScope`
+
+tipo · [src/canvas/types.ts:80](../../src/canvas/types.ts#L80)
+
+The part of a worker's global scope that `CanvasUtils.serve` uses.
+
+```ts
+type TCanvasWorkerScope = { … }
+```
+
+### Métodos
+
+#### `addEventListener(type: 'message', listener: (event: MessageEvent<TCanvasWorkerRequest>) => void): void`
+
+Listens to the page's messages.
+
+#### `postMessage(message: TCanvasWorkerResponse): void`
+
+Sends a message to the page.
+
+---
+
+## `TCanvasMountOptions`
+
+tipo · [src/canvas/types.ts:88](../../src/canvas/types.ts#L88)
+
+Options of `CanvasUtils.mount`.
+
+```ts
+type TCanvasMountOptions = { … }
+```
+
+### Propriedades
+
+#### `readonly container: HTMLElement`
+
+Element that receives the canvas and defines its size.
+
+#### `readonly program: string`
+
+Name of the program, as registered with `CanvasUtils.serve` in the worker.
+
+#### `readonly createWorker?: () => Worker`
+
+Creates the worker (the bundler needs to see `new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })`). Without it, or without `OffscreenCanvas`, drawing stays on the main thread.
+
+#### `readonly fallback?: TCanvasProgram`
+
+The same program for the main thread; used when there is no worker or it fails. Without it a failed worker leaves the canvas empty.
+
+#### `readonly interactive?: boolean`
+
+Forward the pointer and the accent color to the program. Default `false`.
+
+#### `readonly animated?: boolean`
+
+Draw continuously. Default `true`.
+
+#### `readonly colorVariable?: string`
+
+CSS custom property that holds the accent color. Default `--accent`.
+
+#### `readonly onReport?: (report: TCanvasReport) => void`
+
+Called every half second with the cost of drawing.
+
+#### `readonly onThread?: (thread: TCanvasThread) => void`
+
+Called when the canvas starts being drawn, with where.
+
+---
+
+## `TCanvasMount`
+
+tipo · [src/canvas/types.ts:110](../../src/canvas/types.ts#L110)
+
+A mounted canvas.
+
+```ts
+type TCanvasMount = { … }
+```
+
+### Propriedades
+
+#### `readonly setAnimated: (value: boolean) => void`
+
+Turns continuous drawing on or off.
+
+#### `readonly dispose: () => void`
+
+Stops drawing, ends the worker and removes the canvas and listeners.
+
+---
+
+## `CanvasUtils`
+
+classe · [src/canvas/utils.ts:31](../../src/canvas/utils.ts#L31)
+
+Draws animated canvases off the main thread. `mount` puts a canvas in an element and, when the browser can, hands it to a Web Worker
+(`OffscreenCanvas`) so the drawing never competes with the interface; `serve` is the worker side. The page only sends small
+messages (pointer, click, color, size) and the worker draws by itself. Without worker support the same program runs on the main thread.
+
+```ts
+class CanvasUtils
+```
+
+**Exemplo**
+
+```ts
+// worker.ts
+CanvasUtils.serve(new Map([['stars', starsProgram]]), self)
+// page
+const mount = CanvasUtils.mount({
+  container: element,
+  program: 'stars',
+  createWorker: () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }),
+  fallback: starsProgram,
+})
+```
+
+### Estáticos
+
+#### `static supportsWorker(): boolean`
+
+Whether this browser can draw a canvas inside a worker.
+
+#### `static mount(options: TCanvasMountOptions): TCanvasMount`
+
+Creates a canvas inside `options.container` and draws `options.program` on it in a worker, or on the main thread when there is no
+worker support, no `createWorker`, or the worker fails (then `options.fallback` takes over). Follows the container's size.
+
+#### `static serve(programs: ReadonlyMap<string, TCanvasProgram>, scope: TCanvasWorkerScope): void`
+
+The worker side of `mount`: answers the page's messages by drawing the program named in `start` on the canvas it was given and
+reporting its cost. Call it once, at the top of the worker, with the programs by name.
