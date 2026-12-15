@@ -14,8 +14,9 @@ class FloatingUtils {
 	}
 
 	/**
-	 * Measures `anchor` and `floating` and calls `popover.place` now and on every resize or scroll, so `popover.position()`
-	 * stays right. Apply the position with `position: fixed` and `left`/`top`. Returns the function that stops following.
+	 * Measures `anchor` and `floating` and calls `popover.place` now, on every resize or scroll of the window and whenever
+	 * either element changes size (where `ResizeObserver` exists), so `popover.position()` stays right. Apply the position
+	 * with `position: fixed` and `left`/`top`. Returns the function that stops following.
 	 */
 	static follow(popover: Popover, anchor: Element, floating: Element, view: Window = window): () => void {
 		const update = () => {
@@ -23,12 +24,21 @@ class FloatingUtils {
 			popover.place(FloatingUtils.rectOf(anchor), { width, height }, FloatingUtils.viewport(view));
 		};
 		update();
+		const stopObservingSize = FloatingUtils.#observeSize([anchor, floating], update);
 		view.addEventListener('resize', update);
 		view.addEventListener('scroll', update, true);
 		return () => {
+			stopObservingSize();
 			view.removeEventListener('resize', update);
 			view.removeEventListener('scroll', update, true);
 		};
+	}
+
+	static #observeSize(elements: readonly Element[], onResize: () => void): () => void {
+		if (typeof ResizeObserver === 'undefined') return () => {};
+		const observer = new ResizeObserver(onResize);
+		for (const element of elements) observer.observe(element);
+		return () => observer.disconnect();
 	}
 }
 

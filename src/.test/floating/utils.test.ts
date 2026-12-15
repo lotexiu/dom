@@ -29,4 +29,39 @@ describe('PointerUtils.offset and FloatingUtils', () => {
 		expect(popover.position()).toMatchObject({ x: 10, y: 44, side: 'bottom' });
 		stop();
 	});
+
+	it('places again when the anchor or the content changes size, and stops observing when released', () => {
+		const observed: Element[] = [];
+		let notifySizeChange = () => {};
+		let disconnected = false;
+		class FakeResizeObserver {
+			constructor(callback: () => void) {
+				notifySizeChange = callback;
+			}
+			observe(element: Element) {
+				observed.push(element);
+			}
+			disconnect() {
+				disconnected = true;
+			}
+		}
+		const originalResizeObserver = globalThis.ResizeObserver;
+		globalThis.ResizeObserver = FakeResizeObserver as unknown as typeof ResizeObserver;
+		try {
+			const anchor = document.createElement('button');
+			const content = document.createElement('div');
+			fakeRect(anchor, { left: 10, top: 10, width: 80, height: 30 });
+			fakeRect(content, { left: 0, top: 0, width: 120, height: 60 });
+			const popover = new Popover({ placement: 'bottom-start', layers: new LayerStack() });
+			const stop = FloatingUtils.follow(popover, anchor, content);
+			expect(observed).toEqual([anchor, content]);
+			fakeRect(anchor, { left: 10, top: 100, width: 80, height: 30 });
+			notifySizeChange();
+			expect(popover.position()).toMatchObject({ y: 130 });
+			stop();
+			expect(disconnected).toBe(true);
+		} finally {
+			globalThis.ResizeObserver = originalResizeObserver;
+		}
+	});
 });
