@@ -9,11 +9,13 @@ export { CssVariableUtils } from './css-variable/utils'
 export { FloatingUtils } from './floating/utils'
 export { FocusUtils } from './focus/utils'
 export { GestureUtils } from './gesture/utils'
+export { ImageUtils } from './image/utils'
 export { PointerUtils } from './pointer/utils'
 export { ScrollUtils } from './scroll/utils'
 
 // #region Typings
 export type { TCanvasContext, TCanvasSource, TCanvasSize, TCanvasFrame, TCanvasRuntime, TCanvasProgram, TCanvasThread, TCanvasWorkerRequest, TCanvasWorkerResponse, TCanvasReport, TCanvasWorkerScope, TCanvasMountOptions, TCanvasMount } from './canvas/types'
 export type { TPointerGesture, TGestureOptions } from './gesture/types'
+export type { TReadPixelsOptions } from './image/types'
 export type { TPointerPosition, TPointerDragOptions } from './pointer/types'
 export type { TVirtualizeOptions } from './scroll/types'
