@@ -1,0 +1,83 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PanZoom, WindowFrame } from '@lotexiu/typescript';
+import { GestureUtils } from '../../gesture/utils';
+
+const dispatch = (element: Element, type: string, clientX: number, clientY: number, init: PointerEventInit = {}) => {
+	element.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX, clientY, pointerId: 1, button: 0, ...init }));
+};
+
+afterEach(() => {
+	document.body.innerHTML = '';
+	vi.useRealTimers();
+});
+
+describe('GestureUtils.track', () => {
+	it('refuses a press when the gesture says no, and lets the event through', () => {
+		document.body.innerHTML = '<div id="handle"></div>';
+		const handle = document.getElementById('handle')!;
+		const end = vi.fn();
+		GestureUtils.track(handle, { start: () => false, move: vi.fn(), end });
+		const event = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 1 });
+		handle.dispatchEvent(event);
+		expect(event.defaultPrevented).toBe(false);
+		dispatch(handle, 'pointerup', 0, 0);
+		expect(end).not.toHaveBeenCalled();
+	});
+});
+
+describe('GestureUtils.windowFrame', () => {
+	const mount = () => {
+		document.body.innerHTML = '<section id="window"><header id="bar" data-window-titlebar><button id="close"></button></header><i id="corner" data-direction="se"></i></section>';
+		return document.getElementById('window')!;
+	};
+
+	it('moves with the title bar and resizes with a handle', () => {
+		vi.useFakeTimers();
+		const root = mount();
+		const frame = new WindowFrame({ value: { x: 100, y: 100, width: 300, height: 200 } });
+		GestureUtils.windowFrame(root, frame);
+		dispatch(document.getElementById('bar')!, 'pointerdown', 150, 110);
+		dispatch(document.getElementById('bar')!, 'pointermove', 190, 150);
+		vi.advanceTimersByTime(32);
+		expect(frame.value()).toMatchObject({ x: 140, y: 140 });
+		dispatch(document.getElementById('bar')!, 'pointerup', 190, 150);
+		dispatch(document.getElementById('corner')!, 'pointerdown', 440, 340);
+		dispatch(document.getElementById('corner')!, 'pointermove', 480, 360);
+		vi.advanceTimersByTime(32);
+		expect(frame.value()).toMatchObject({ x: 140, y: 140, width: 340, height: 220 });
+		dispatch(document.getElementById('corner')!, 'pointerup', 480, 360);
+		expect(frame.gesture()).toBeUndefined();
+	});
+
+	it('does not move from the buttons of the title bar, and does nothing once detached', () => {
+		const root = mount();
+		const frame = new WindowFrame();
+		const stop = GestureUtils.windowFrame(root, frame);
+		dispatch(document.getElementById('close')!, 'pointerdown', 0, 0);
+		expect(frame.gesture()).toBeUndefined();
+		stop();
+		dispatch(document.getElementById('bar')!, 'pointerdown', 0, 0);
+		expect(frame.gesture()).toBeUndefined();
+	});
+});
+
+describe('GestureUtils.panZoom', () => {
+	it('pans by dragging, zooms around the cursor with the wheel and measures the viewport', () => {
+		vi.useFakeTimers();
+		document.body.innerHTML = '<div id="view"></div>';
+		const element = document.getElementById('view')!;
+		element.getBoundingClientRect = () => ({ left: 10, top: 20, width: 400, height: 300 }) as DOMRect;
+		const view = new PanZoom();
+		GestureUtils.panZoom(element, view);
+		expect(view.viewportSize()).toEqual({ width: 400, height: 300 });
+		dispatch(element, 'pointerdown', 110, 120);
+		dispatch(element, 'pointermove', 150, 150);
+		vi.advanceTimersByTime(32);
+		expect(view.value()).toMatchObject({ x: 40, y: 30 });
+		dispatch(element, 'pointerup', 150, 150);
+		const wheel = new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: 60, clientY: 70, deltaY: -1000 });
+		element.dispatchEvent(wheel);
+		expect(wheel.defaultPrevented).toBe(true);
+		expect(view.value().scale).toBeGreaterThan(1);
+	});
+});

@@ -6,7 +6,11 @@ export { AttributeUtils } from './attribute/utils'
 export { CssVariableUtils } from './css-variable/utils'
 export { FloatingUtils } from './floating/utils'
 export { FocusUtils } from './focus/utils'
+export { GestureUtils } from './gesture/utils'
 export { PointerUtils } from './pointer/utils'
+export { ScrollUtils } from './scroll/utils'
 
 // #region Typings
-export type { TPointerPosition } from './pointer/types'
+export type { TPointerGesture, TGestureOptions } from './gesture/types'
+export type { TPointerPosition, TPointerDragOptions } from './pointer/types'
+export type { TVirtualizeOptions } from './scroll/types'
