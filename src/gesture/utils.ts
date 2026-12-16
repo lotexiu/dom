@@ -24,7 +24,8 @@ class GestureUtils {
 		};
 		const start = (event: PointerEvent) => {
 			if (activePointer !== undefined || event.button !== PRIMARY_BUTTON) return;
-			if (event.target instanceof Element && event.target.closest(ignore) !== null) return;
+			const ignored = event.target instanceof Element ? event.target.closest(ignore) : null;
+			if (ignored !== null && ignored !== handle && handle.contains(ignored)) return;
 			if (!gesture.start({ x: event.clientX, y: event.clientY })) return;
 			activePointer = event.pointerId;
 			event.preventDefault();

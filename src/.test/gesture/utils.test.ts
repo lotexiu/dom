@@ -23,6 +23,17 @@ describe('GestureUtils.track', () => {
 		dispatch(handle, 'pointerup', 0, 0);
 		expect(end).not.toHaveBeenCalled();
 	});
+
+	it('takes a handle that is itself interactive, and still ignores interactive elements inside it', () => {
+		document.body.innerHTML = '<button id="handle"><span id="icon"></span><a id="link" href="#">x</a></button>';
+		const handle = document.getElementById('handle')!;
+		const start = vi.fn(() => true);
+		GestureUtils.track(handle, { start, move: vi.fn(), end: vi.fn() });
+		dispatch(document.getElementById('link')!, 'pointerdown', 1, 1);
+		expect(start).not.toHaveBeenCalled();
+		dispatch(document.getElementById('icon')!, 'pointerdown', 2, 3);
+		expect(start).toHaveBeenCalledWith({ x: 2, y: 3 });
+	});
 });
 
 describe('GestureUtils.windowFrame', () => {
