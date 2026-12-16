@@ -29,7 +29,11 @@ class GestureUtils {
 			if (!gesture.start({ x: event.clientX, y: event.clientY })) return;
 			activePointer = event.pointerId;
 			event.preventDefault();
-			handle.setPointerCapture?.(event.pointerId);
+			try {
+				handle.setPointerCapture?.(event.pointerId);
+			} catch {
+				return;
+			}
 		};
 		const move = (event: PointerEvent) => {
 			if (event.pointerId !== activePointer) return;
@@ -37,15 +41,24 @@ class GestureUtils {
 			cancelFrame ??= FrameUtils.schedule(flush);
 		};
 		const finish = () => {
-			if (activePointer === undefined) return;
+			const pointer = activePointer;
+			if (pointer === undefined) return;
+			activePointer = undefined;
 			cancelFrame?.();
 			flush();
-			handle.releasePointerCapture?.(activePointer);
-			activePointer = undefined;
 			latest = undefined;
-			gesture.end();
+			try {
+				handle.releasePointerCapture?.(pointer);
+			} finally {
+				gesture.end();
+			}
 		};
 		const end = (event: PointerEvent) => {
+			if (event.pointerId !== activePointer) return;
+			if (event.type === 'pointerup') latest = { x: event.clientX, y: event.clientY };
+			finish();
+		};
+		const lost = (event: PointerEvent) => {
 			if (event.pointerId === activePointer) finish();
 		};
 
@@ -54,12 +67,14 @@ class GestureUtils {
 		handle.addEventListener('pointermove', move);
 		handle.addEventListener('pointerup', end);
 		handle.addEventListener('pointercancel', end);
+		handle.addEventListener('lostpointercapture', lost);
 		return () => {
 			finish();
 			handle.removeEventListener('pointerdown', start);
 			handle.removeEventListener('pointermove', move);
 			handle.removeEventListener('pointerup', end);
 			handle.removeEventListener('pointercancel', end);
+			handle.removeEventListener('lostpointercapture', lost);
 			handle.style.touchAction = previousTouchAction;
 		};
 	}
@@ -75,9 +90,13 @@ class GestureUtils {
 		const stops: (() => void)[] = [];
 		const wire = (element: HTMLElement, gesture: Parameters<WindowFrame['startGesture']>[0]) =>
 			stops.push(GestureUtils.track(element, { start: (point) => frame.startGesture(gesture, point), move: frame.pointerMove, end: frame.pointerUp }));
-		const titlebar = root.querySelector<HTMLElement>('[data-window-titlebar]');
-		if (titlebar !== null) wire(titlebar, 'move');
-		for (const handle of root.querySelectorAll<HTMLElement>('[data-direction]')) {
+		const own = (element: Element) => {
+			const window = element.closest('[role="dialog"]');
+			return window === null || window === root || !root.contains(window);
+		};
+		const titlebar = [...root.querySelectorAll<HTMLElement>('[data-window-titlebar]')].find(own);
+		if (titlebar !== undefined) wire(titlebar, 'move');
+		for (const handle of [...root.querySelectorAll<HTMLElement>('[data-direction]')].filter(own)) {
 			wire(handle, handle.dataset.direction as Parameters<WindowFrame['startGesture']>[0]);
 		}
 		return () => stops.forEach((stop) => stop());

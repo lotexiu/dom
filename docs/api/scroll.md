@@ -43,8 +43,9 @@ class ScrollUtils
 
 #### `static virtualize(container: HTMLElement, virtualizer: Virtualizer, options: TVirtualizeOptions = {}): () => void`
 
-Keeps a `Virtualizer` in step with a scroll container: its scroll position (on every scroll) and its visible length (now and when
-it resizes, where `ResizeObserver` exists). Returns the function that stops following it.
+Keeps a `Virtualizer` in step with a scroll container, both ways: its scroll position (on every scroll, and back to the container
+when `scrollToIndex` or `scroll` change it) and its visible length (now and when it resizes, where `ResizeObserver` exists).
+Returns the function that stops following it.
 
 **Exemplo**
 

@@ -1,6 +1,11 @@
 /**
  * @internal
  */
-const TABBABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const TABBABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [contenteditable]:not([contenteditable="false"]), [tabindex]';
 
-export { TABBABLE_SELECTOR };
+/**
+ * @internal
+ */
+const FOREIGN_LAYER_SELECTOR = '[role="dialog"], [role="menu"], [role="listbox"], [role="tooltip"]';
+
+export { TABBABLE_SELECTOR, FOREIGN_LAYER_SELECTOR };
