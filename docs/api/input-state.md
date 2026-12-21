@@ -7,7 +7,7 @@ _Gerado por `src/.scripts/doc/generate.ts` a partir do código-fonte — não ed
 | Símbolo | Tipo | Resumo |
 |---|---|---|
 | [`TInputStateOptions`](#tinputstateoptions) | tipo | Options of `InputStateUtils.bind`. |
-| [`InputStateUtils`](#inputstateutils) | classe | Feeds `KeyboardState` and `MouseState` from an element, keeping them true to the hardware: a second mouse button pressed while another is held arrives as a `pointermove`, not a `pointerdown`, so the pressed set is read from `event.buttons` on every pointer event; modifier keys released outside the element are dropped by the next key event; and everything is released when the element or the window loses focus or the page is hidden. |
+| [`InputStateUtils`](#inputstateutils) | classe | Feeds `KeyboardState` and `MouseState` from an element, keeping them true to the hardware: a second mouse button pressed while another is held arrives as a `pointermove`, not a `pointerdown`, so the pressed set is read from `event.buttons` on every pointer event; modifier keys released outside the element are dropped by the next key event; and everything is released when the element or the window loses focus or the page is hidden. Stopping (the returned function) releases them too, so nothing stays held. A lost pointer capture follows `event.buttons` like any other pointer event; only `pointercancel` releases every button. |
 
 ---
 
@@ -43,12 +43,13 @@ Cancel the browser's own reaction to captured keys and to the context menu. Defa
 
 ## `InputStateUtils`
 
-classe · [src/input-state/utils.ts:17](../../src/input-state/utils.ts#L17)
+classe · [src/input-state/utils.ts:18](../../src/input-state/utils.ts#L18)
 
 Feeds `KeyboardState` and `MouseState` from an element, keeping them true to the hardware: a second mouse button pressed while another
 is held arrives as a `pointermove`, not a `pointerdown`, so the pressed set is read from `event.buttons` on every pointer event; modifier
 keys released outside the element are dropped by the next key event; and everything is released when the element or the window loses
-focus or the page is hidden.
+focus or the page is hidden. Stopping (the returned function) releases them too, so nothing stays held.
+A lost pointer capture follows `event.buttons` like any other pointer event; only `pointercancel` releases every button.
 
 ```ts
 class InputStateUtils

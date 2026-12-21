@@ -8,7 +8,8 @@ type TModifierFlags = Pick<KeyboardEvent, 'shiftKey' | 'ctrlKey' | 'altKey' | 'm
  * Feeds `KeyboardState` and `MouseState` from an element, keeping them true to the hardware: a second mouse button pressed while another
  * is held arrives as a `pointermove`, not a `pointerdown`, so the pressed set is read from `event.buttons` on every pointer event; modifier
  * keys released outside the element are dropped by the next key event; and everything is released when the element or the window loses
- * focus or the page is hidden.
+ * focus or the page is hidden. Stopping (the returned function) releases them too, so nothing stays held.
+ * A lost pointer capture follows `event.buttons` like any other pointer event; only `pointercancel` releases every button.
  * @example
  * const keyboard = new KeyboardState<string>()
  * const mouse = new MouseState<number>()
@@ -29,6 +30,15 @@ class InputStateUtils {
 	static syncButtons(mouse: MouseState<number>, buttons: readonly number[]): void {
 		for (const held of mouse.combo()) if (!buttons.includes(held)) mouse.release(held);
 		for (const button of buttons) mouse.press(button);
+	}
+
+	static #capture(element: HTMLElement, pointerId: number | undefined): void {
+		if (element.setPointerCapture === undefined || pointerId === undefined) return;
+		try {
+			element.setPointerCapture(pointerId);
+		} catch {
+			return;
+		}
 	}
 
 	/** Listens to `element` and feeds `options.keyboard` and `options.mouse`. The element should be focusable (`tabindex`). Returns the function that stops listening. */
@@ -67,14 +77,14 @@ class InputStateUtils {
 			dropReleasedModifiers(event);
 		};
 		const handlePointerDown = (event: PointerEvent) => {
-			if (element.setPointerCapture !== undefined && event.pointerId !== undefined) element.setPointerCapture(event.pointerId);
+			InputStateUtils.#capture(element, event.pointerId);
 			if (element.ownerDocument.activeElement !== element) element.focus();
 			syncPointer(event);
 		};
 		const handlePointerEnd = (event: PointerEvent) => {
 			if (mouse === undefined) return;
 			locate(event);
-			InputStateUtils.syncButtons(mouse, event.type === 'pointerup' ? InputStateUtils.buttonsOf(event.buttons) : []);
+			InputStateUtils.syncButtons(mouse, event.type === 'pointercancel' ? [] : InputStateUtils.buttonsOf(event.buttons));
 		};
 		const handleContextMenu = (event: Event) => {
 			if (preventDefault) event.preventDefault();
@@ -94,6 +104,7 @@ class InputStateUtils {
 		view.addEventListener('blur', releaseAll);
 		element.ownerDocument.addEventListener('visibilitychange', handleVisibility);
 		return () => {
+			releaseAll();
 			element.removeEventListener('keydown', handleKeyDown);
 			element.removeEventListener('keyup', handleKeyUp);
 			element.removeEventListener('blur', releaseAll);

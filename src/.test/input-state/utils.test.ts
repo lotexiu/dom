@@ -62,6 +62,37 @@ describe('InputStateUtils.bind', () => {
 		unbind();
 	});
 
+	it('keeps the buttons still held when the pointer capture is lost', () => {
+		const { element, mouse, unbind } = setup();
+		pointer(element, 'pointerdown', 1, { button: 0 });
+		pointer(element, 'pointermove', 3, { button: 2 });
+		pointer(element, 'lostpointercapture', 3);
+		expect(mouse.combo()).toEqual([0, 2]);
+		pointer(element, 'pointerup', 0, { button: 2 });
+		pointer(element, 'lostpointercapture', 0);
+		expect(mouse.combo()).toEqual([]);
+		unbind();
+	});
+
+	it('does not fail when the pointer cannot be captured', () => {
+		const { element, mouse, unbind } = setup();
+		element.setPointerCapture = () => {
+			throw new DOMException('no such pointer', 'NotFoundError');
+		};
+		expect(() => pointer(element, 'pointerdown', 1, { button: 0 })).not.toThrow();
+		expect(mouse.combo()).toEqual([0]);
+		unbind();
+	});
+
+	it('releases keys and buttons when unbinding, so nothing stays held', () => {
+		const { element, keyboard, mouse, unbind } = setup();
+		key(element, 'keydown', 'KeyA');
+		pointer(element, 'pointerdown', 1, { button: 0 });
+		unbind();
+		expect(keyboard.anyPressed()).toBe(false);
+		expect(mouse.anyPressed()).toBe(false);
+	});
+
 	it('records key codes, lets Tab through and drops modifiers released elsewhere', () => {
 		const { element, keyboard, unbind } = setup();
 		key(element, 'keydown', 'ControlLeft', { ctrlKey: true });
