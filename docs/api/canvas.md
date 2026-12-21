@@ -74,7 +74,7 @@ Replaces the settings the program receives and draws a frame with them.
 
 #### `setAnimated(value: boolean): void`
 
-Turns continuous drawing on or off.
+Turns continuous drawing on or off; turning it off draws one more frame, so the program can leave a finished picture.
 
 #### `stop(): void`
 
@@ -184,11 +184,15 @@ The accent color read from the page (`--accent` by default).
 
 The latest settings given to `mount` or `setSettings`; empty when none were given.
 
+#### `readonly animated: boolean`
+
+Whether the canvas draws continuously; when `false` this frame is the one that stays on screen, so draw a finished picture.
+
 ---
 
 ## `TCanvasRuntime`
 
-tipo · [src/canvas/types.ts:41](../../src/canvas/types.ts#L41)
+tipo · [src/canvas/types.ts:43](../../src/canvas/types.ts#L43)
 
 The state of one program on one canvas: draws frames and may react to the pointer.
 
@@ -214,7 +218,7 @@ The pointer was pressed at `point`.
 
 ## `TCanvasProgram`
 
-tipo · [src/canvas/types.ts:51](../../src/canvas/types.ts#L51)
+tipo · [src/canvas/types.ts:53](../../src/canvas/types.ts#L53)
 
 A drawing program: a factory of runtimes, plus how it wants to be run. Make it pure so it works on both threads.
 
@@ -244,7 +248,7 @@ Skip clearing between frames, for trails. Default `false`.
 
 ## `TCanvasThread`
 
-tipo · [src/canvas/types.ts:63](../../src/canvas/types.ts#L63)
+tipo · [src/canvas/types.ts:65](../../src/canvas/types.ts#L65)
 
 Where a canvas is being drawn.
 
@@ -256,7 +260,7 @@ type TCanvasThread = 'worker' | 'main'
 
 ## `TCanvasWorkerRequest`
 
-tipo · [src/canvas/types.ts:66](../../src/canvas/types.ts#L66)
+tipo · [src/canvas/types.ts:68](../../src/canvas/types.ts#L68)
 
 Messages the page sends to the worker.
 
@@ -276,7 +280,7 @@ type TCanvasWorkerRequest =
 
 ## `TCanvasWorkerResponse`
 
-tipo · [src/canvas/types.ts:77](../../src/canvas/types.ts#L77)
+tipo · [src/canvas/types.ts:79](../../src/canvas/types.ts#L79)
 
 Messages the worker sends back.
 
@@ -288,7 +292,7 @@ type TCanvasWorkerResponse = ({ readonly kind: 'cost' } & TFrameCostReport) | { 
 
 ## `TCanvasReport`
 
-tipo · [src/canvas/types.ts:80](../../src/canvas/types.ts#L80)
+tipo · [src/canvas/types.ts:82](../../src/canvas/types.ts#L82)
 
 What the host reports about a canvas every half second.
 
@@ -303,7 +307,7 @@ type TCanvasReport = TFrameCostReport & {
 
 ## `TCanvasWorkerScope`
 
-tipo · [src/canvas/types.ts:86](../../src/canvas/types.ts#L86)
+tipo · [src/canvas/types.ts:88](../../src/canvas/types.ts#L88)
 
 The part of a worker's global scope that `CanvasUtils.serve` uses.
 
@@ -325,7 +329,7 @@ Sends a message to the page.
 
 ## `TCanvasMountOptions`
 
-tipo · [src/canvas/types.ts:94](../../src/canvas/types.ts#L94)
+tipo · [src/canvas/types.ts:96](../../src/canvas/types.ts#L96)
 
 Options of `CanvasUtils.mount`.
 
@@ -379,7 +383,7 @@ Called when the canvas starts being drawn, with where.
 
 ## `TCanvasMount`
 
-tipo · [src/canvas/types.ts:118](../../src/canvas/types.ts#L118)
+tipo · [src/canvas/types.ts:120](../../src/canvas/types.ts#L120)
 
 A mounted canvas.
 

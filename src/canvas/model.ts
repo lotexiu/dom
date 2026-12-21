@@ -22,6 +22,7 @@ class CanvasLoop {
 	#previousPointer: TPoint | undefined;
 	#color: string = CANVAS_DEFAULTS.FALLBACK_COLOR;
 	#settings: TCanvasSettings;
+	#animated: boolean;
 
 	/** Starts drawing `program` on `canvas`. Throws if the canvas has no 2D context. */
 	constructor(canvas: TCanvasSource, program: TCanvasProgram, size: TCanvasSize, options: { readonly animated?: boolean; readonly settings?: TCanvasSettings; readonly report?: (report: TFrameCostReport) => void } = {}) {
@@ -32,6 +33,7 @@ class CanvasLoop {
 		this.#context = context;
 		this.#scale = program.scale ?? 1;
 		this.#settings = options.settings ?? CANVAS_DEFAULTS.NO_SETTINGS;
+		this.#animated = options.animated ?? true;
 		this.#applySize(size);
 		this.#loop = new FrameLoop({
 			draw: ({ seconds, deltaSeconds }) => this.#draw(seconds, deltaSeconds),
@@ -76,9 +78,11 @@ class CanvasLoop {
 		this.#loop.redraw();
 	}
 
-	/** Turns continuous drawing on or off. */
+	/** Turns continuous drawing on or off; turning it off draws one more frame, so the program can leave a finished picture. */
 	setAnimated(value: boolean): void {
+		this.#animated = value;
 		this.#loop.setAnimated(value);
+		if (!value) this.#loop.redraw();
 	}
 
 	/** Stops drawing. */
@@ -99,7 +103,7 @@ class CanvasLoop {
 	#draw(seconds: number, deltaSeconds: number): void {
 		const { width, height } = this.#canvas;
 		if (this.#program.keepsPreviousFrame !== true) this.#context.clearRect(0, 0, width, height);
-		this.#runtime?.frame({ context: this.#context, width, height, seconds, deltaSeconds, pointer: this.#pointer, color: this.#color, settings: this.#settings });
+		this.#runtime?.frame({ context: this.#context, width, height, seconds, deltaSeconds, pointer: this.#pointer, color: this.#color, settings: this.#settings, animated: this.#animated });
 	}
 }
 

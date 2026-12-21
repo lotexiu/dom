@@ -60,6 +60,22 @@ describe('CanvasLoop', () => {
 		loop.stop();
 	});
 
+	it('tells the program whether it animates and draws a last frame when animation stops', async () => {
+		vi.useFakeTimers();
+		const { canvas } = fakeCanvas();
+		const frame = vi.fn();
+		const loop = new CanvasLoop(canvas, { create: () => ({ frame }) }, { width: 10, height: 10 });
+		await vi.advanceTimersByTimeAsync(40);
+		expect(frame.mock.calls.at(-1)?.[0].animated).toBe(true);
+		loop.setAnimated(false);
+		await vi.advanceTimersByTimeAsync(40);
+		expect(frame.mock.calls.at(-1)?.[0].animated).toBe(false);
+		const drawnWhenStopped = frame.mock.calls.length;
+		await vi.advanceTimersByTimeAsync(200);
+		expect(frame.mock.calls.length).toBe(drawnWhenStopped);
+		loop.stop();
+	});
+
 	it('gives empty settings when none were passed', async () => {
 		vi.useFakeTimers();
 		const { canvas } = fakeCanvas();

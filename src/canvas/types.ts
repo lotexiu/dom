@@ -35,6 +35,8 @@ type TCanvasFrame = {
 	readonly color: string;
 	/** The latest settings given to `mount` or `setSettings`; empty when none were given. */
 	readonly settings: TCanvasSettings;
+	/** Whether the canvas draws continuously; when `false` this frame is the one that stays on screen, so draw a finished picture. */
+	readonly animated: boolean;
 };
 
 /** The state of one program on one canvas: draws frames and may react to the pointer. */
