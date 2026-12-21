@@ -9,7 +9,8 @@ class GestureUtils {
 	/**
 	 * Runs `gesture` for presses on `handle`: refuses other buttons and `options.ignore` descendants, captures the pointer so the gesture
 	 * survives leaving the handle, passes at most one move per animation frame and a final one on release, and turns touch scrolling off
-	 * on the handle while attached. Returns the function that detaches everything.
+	 * on the handle while attached. The press does not select text, and a focusable handle (a button, or `tabindex` 0 or more) still
+	 * takes the focus, as a click would give it. Returns the function that detaches everything.
 	 */
 	static track(handle: HTMLElement, gesture: TPointerGesture, options: TGestureOptions = {}): () => void {
 		const ignore = options.ignore ?? INTERACTIVE_SELECTOR;
@@ -29,6 +30,7 @@ class GestureUtils {
 			if (!gesture.start({ x: event.clientX, y: event.clientY })) return;
 			activePointer = event.pointerId;
 			event.preventDefault();
+			if (handle.tabIndex >= 0 && document.activeElement !== handle) handle.focus({ preventScroll: true });
 			try {
 				handle.setPointerCapture?.(event.pointerId);
 			} catch {

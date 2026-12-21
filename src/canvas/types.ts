@@ -14,6 +14,9 @@ type TCanvasSize = {
 	readonly height: number;
 };
 
+/** Plain values the page passes to a program, such as the color mode; they must survive `postMessage`. */
+type TCanvasSettings = Readonly<Record<string, string | number | boolean>>;
+
 /** What a program receives each frame. Sizes are in canvas pixels (CSS pixels times the program's `scale`). */
 type TCanvasFrame = {
 	/** Where to draw. */
@@ -30,6 +33,8 @@ type TCanvasFrame = {
 	readonly pointer: TPoint | undefined;
 	/** The accent color read from the page (`--accent` by default). */
 	readonly color: string;
+	/** The latest settings given to `mount` or `setSettings`; empty when none were given. */
+	readonly settings: TCanvasSettings;
 };
 
 /** The state of one program on one canvas: draws frames and may react to the pointer. */
@@ -59,12 +64,13 @@ type TCanvasThread = 'worker' | 'main';
 
 /** Messages the page sends to the worker. */
 type TCanvasWorkerRequest =
-	| { readonly kind: 'start'; readonly canvas: OffscreenCanvas; readonly program: string; readonly size: TCanvasSize; readonly animated: boolean }
+	| { readonly kind: 'start'; readonly canvas: OffscreenCanvas; readonly program: string; readonly size: TCanvasSize; readonly animated: boolean; readonly settings: TCanvasSettings }
 	| { readonly kind: 'resize'; readonly size: TCanvasSize }
 	| { readonly kind: 'pointer'; readonly point: TPoint | undefined }
 	| { readonly kind: 'press'; readonly point: TPoint }
 	| { readonly kind: 'color'; readonly value: string }
 	| { readonly kind: 'animated'; readonly value: boolean }
+	| { readonly kind: 'settings'; readonly value: TCanvasSettings }
 	| { readonly kind: 'stop' };
 
 /** Messages the worker sends back. */
@@ -98,6 +104,8 @@ type TCanvasMountOptions = {
 	readonly interactive?: boolean;
 	/** Draw continuously. Default `true`. */
 	readonly animated?: boolean;
+	/** Values the program reads in `frame.settings`, such as the color mode. Change them later with `setSettings`. */
+	readonly settings?: TCanvasSettings;
 	/** CSS custom property that holds the accent color. Default `--accent`. */
 	readonly colorVariable?: string;
 	/** Called every half second with the cost of drawing. */
@@ -110,6 +118,8 @@ type TCanvasMountOptions = {
 type TCanvasMount = {
 	/** Turns continuous drawing on or off. */
 	readonly setAnimated: (value: boolean) => void;
+	/** Replaces the settings the program receives and draws a frame with them, even when not animated. */
+	readonly setSettings: (settings: TCanvasSettings) => void;
 	/** Stops drawing, ends the worker and removes the canvas and listeners. */
 	readonly dispose: () => void;
 };
@@ -118,6 +128,7 @@ export type {
 	TCanvasContext,
 	TCanvasSource,
 	TCanvasSize,
+	TCanvasSettings,
 	TCanvasFrame,
 	TCanvasRuntime,
 	TCanvasProgram,

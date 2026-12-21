@@ -1,11 +1,11 @@
 import { FrameLoop } from '@lotexiu/typescript';
 import type { TFrameCostReport, TPoint } from '@lotexiu/typescript';
 import { CANVAS_DEFAULTS } from './declarations';
-import type { TCanvasContext, TCanvasProgram, TCanvasRuntime, TCanvasSize, TCanvasSource } from './types';
+import type { TCanvasContext, TCanvasProgram, TCanvasRuntime, TCanvasSettings, TCanvasSize, TCanvasSource } from './types';
 
 /**
  * Runs a `TCanvasProgram` on a canvas with a `FrameLoop`: sizes the canvas, creates the runtime, clears and draws each frame and feeds it
- * the pointer and the accent color. It works on a `<canvas>` and on an `OffscreenCanvas` alike, so the same code runs on either thread.
+ * the pointer, the accent color and the settings. It works on a `<canvas>` and on an `OffscreenCanvas` alike, so the same code runs on either thread.
  * @example
  * const loop = new CanvasLoop(canvas, program, { width: 800, height: 600 }, { report: console.log })
  * loop.pointer({ x: 10, y: 20 })
@@ -21,15 +21,17 @@ class CanvasLoop {
 	#pointer: TPoint | undefined;
 	#previousPointer: TPoint | undefined;
 	#color: string = CANVAS_DEFAULTS.FALLBACK_COLOR;
+	#settings: TCanvasSettings;
 
 	/** Starts drawing `program` on `canvas`. Throws if the canvas has no 2D context. */
-	constructor(canvas: TCanvasSource, program: TCanvasProgram, size: TCanvasSize, options: { readonly animated?: boolean; readonly report?: (report: TFrameCostReport) => void } = {}) {
+	constructor(canvas: TCanvasSource, program: TCanvasProgram, size: TCanvasSize, options: { readonly animated?: boolean; readonly settings?: TCanvasSettings; readonly report?: (report: TFrameCostReport) => void } = {}) {
 		const context = (canvas as HTMLCanvasElement).getContext('2d') as TCanvasContext | null;
 		if (context === null) throw new Error('Canvas 2D context is not available');
 		this.#canvas = canvas;
 		this.#program = program;
 		this.#context = context;
 		this.#scale = program.scale ?? 1;
+		this.#settings = options.settings ?? CANVAS_DEFAULTS.NO_SETTINGS;
 		this.#applySize(size);
 		this.#loop = new FrameLoop({
 			draw: ({ seconds, deltaSeconds }) => this.#draw(seconds, deltaSeconds),
@@ -68,6 +70,12 @@ class CanvasLoop {
 		this.#color = value;
 	}
 
+	/** Replaces the settings the program receives and draws a frame with them. */
+	settings(value: TCanvasSettings): void {
+		this.#settings = value;
+		this.#loop.redraw();
+	}
+
 	/** Turns continuous drawing on or off. */
 	setAnimated(value: boolean): void {
 		this.#loop.setAnimated(value);
@@ -91,7 +99,7 @@ class CanvasLoop {
 	#draw(seconds: number, deltaSeconds: number): void {
 		const { width, height } = this.#canvas;
 		if (this.#program.keepsPreviousFrame !== true) this.#context.clearRect(0, 0, width, height);
-		this.#runtime?.frame({ context: this.#context, width, height, seconds, deltaSeconds, pointer: this.#pointer, color: this.#color });
+		this.#runtime?.frame({ context: this.#context, width, height, seconds, deltaSeconds, pointer: this.#pointer, color: this.#color, settings: this.#settings });
 	}
 }
 

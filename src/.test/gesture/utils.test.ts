@@ -34,6 +34,19 @@ describe('GestureUtils.track', () => {
 		dispatch(document.getElementById('icon')!, 'pointerdown', 2, 3);
 		expect(start).toHaveBeenCalledWith({ x: 2, y: 3 });
 	});
+
+	it('still focuses a focusable handle, which the prevented press would leave unfocused, and not a plain one', () => {
+		document.body.innerHTML = '<button id="handle"></button><div id="plain"></div>';
+		const handle = document.getElementById('handle')!;
+		const plain = document.getElementById('plain')!;
+		GestureUtils.track(handle, { start: () => true, move: vi.fn(), end: vi.fn() });
+		GestureUtils.track(plain, { start: () => true, move: vi.fn(), end: vi.fn() });
+		dispatch(handle, 'pointerdown', 1, 1);
+		expect(document.activeElement).toBe(handle);
+		dispatch(handle, 'pointerup', 1, 1);
+		dispatch(plain, 'pointerdown', 1, 1, { pointerId: 2 });
+		expect(document.activeElement).toBe(handle);
+	});
 });
 
 describe('GestureUtils.windowFrame', () => {

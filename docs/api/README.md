@@ -4,17 +4,18 @@ _Gerado por `src/.scripts/doc/generate.ts` a partir do código-fonte — não ed
 
 Tudo o que o pacote exporta, agrupado pela pasta de origem em `src/`. As assinaturas são recortadas do código; os textos vêm do JSDoc. Símbolos marcados com `@internal` ficam de fora.
 
-Cobertura de documentação: **100/100** (100%). Detalhes em [COVERAGE.md](../COVERAGE.md).
+Cobertura de documentação: **115/115** (100%). Detalhes em [COVERAGE.md](../COVERAGE.md).
 
 | Módulo | Símbolos | Documentados |
 |---|---|---|
 | [`attribute`](attribute.md) | 1 | 100% |
-| [`canvas`](canvas.md) | 15 | 100% |
+| [`canvas`](canvas.md) | 16 | 100% |
 | [`css-variable`](css-variable.md) | 1 | 100% |
 | [`file`](file.md) | 2 | 100% |
 | [`floating`](floating.md) | 1 | 100% |
 | [`focus`](focus.md) | 1 | 100% |
 | [`gesture`](gesture.md) | 3 | 100% |
 | [`image`](image.md) | 2 | 100% |
+| [`input-state`](input-state.md) | 2 | 100% |
 | [`pointer`](pointer.md) | 3 | 100% |
 | [`scroll`](scroll.md) | 2 | 100% |

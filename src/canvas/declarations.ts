@@ -1,6 +1,6 @@
 /**
  * @internal
  */
-const CANVAS_DEFAULTS = { COLOR_POLL_MILLISECONDS: 500, FALLBACK_COLOR: 'white', COLOR_VARIABLE: '--accent', CANVAS_CLASS: 'bg-canvas' } as const;
+const CANVAS_DEFAULTS = { COLOR_POLL_MILLISECONDS: 500, FALLBACK_COLOR: 'white', COLOR_VARIABLE: '--accent', CANVAS_CLASS: 'bg-canvas', NO_SETTINGS: Object.freeze({}) } as const;
 
 export { CANVAS_DEFAULTS };

@@ -1,7 +1,7 @@
 import type { TPoint } from '@lotexiu/typescript';
 import { CANVAS_DEFAULTS } from './declarations';
 import { CanvasLoop } from './model';
-import type { TCanvasMount, TCanvasMountOptions, TCanvasProgram, TCanvasSize, TCanvasThread, TCanvasWorkerRequest, TCanvasWorkerResponse, TCanvasWorkerScope } from './types';
+import type { TCanvasMount, TCanvasMountOptions, TCanvasProgram, TCanvasSettings, TCanvasSize, TCanvasThread, TCanvasWorkerRequest, TCanvasWorkerResponse, TCanvasWorkerScope } from './types';
 
 type TBackend = {
 	readonly thread: TCanvasThread;
@@ -10,13 +10,14 @@ type TBackend = {
 	readonly press: (point: TPoint) => void;
 	readonly color: (value: string) => void;
 	readonly animated: (value: boolean) => void;
+	readonly settings: (value: TCanvasSettings) => void;
 	readonly stop: () => void;
 };
 
 /**
  * Draws animated canvases off the main thread. `mount` puts a canvas in an element and, when the browser can, hands it to a Web Worker
  * (`OffscreenCanvas`) so the drawing never competes with the interface; `serve` is the worker side. The page only sends small
- * messages (pointer, click, color, size) and the worker draws by itself. Without worker support the same program runs on the main thread.
+ * messages (pointer, click, color, size, settings) and the worker draws by itself. Without worker support the same program runs on the main thread.
  * @example
  * // worker.ts
  * CanvasUtils.serve(new Map([['stars', starsProgram]]), self)
@@ -44,6 +45,7 @@ class CanvasUtils {
 		let canvas: HTMLCanvasElement | undefined;
 		let backend: TBackend | undefined;
 		let disposed = false;
+		let settings = options.settings ?? CANVAS_DEFAULTS.NO_SETTINGS;
 
 		const release = () => {
 			backend?.stop();
@@ -54,14 +56,14 @@ class CanvasUtils {
 		const startMain = () => {
 			if (options.fallback === undefined) return;
 			canvas = CanvasUtils.#createCanvas(container);
-			backend = CanvasUtils.#mainBackend(options, canvas, options.fallback);
+			backend = CanvasUtils.#mainBackend(options, canvas, options.fallback, settings);
 			options.onThread?.('main');
 		};
 		const start = () => {
 			if (options.createWorker !== undefined && CanvasUtils.supportsWorker()) {
 				try {
 					canvas = CanvasUtils.#createCanvas(container);
-					backend = CanvasUtils.#workerBackend(options, options.createWorker, canvas, () => {
+					backend = CanvasUtils.#workerBackend(options, options.createWorker, canvas, settings, () => {
 						if (disposed) return;
 						release();
 						startMain();
@@ -82,6 +84,10 @@ class CanvasUtils {
 
 		return {
 			setAnimated: (value) => backend?.animated(value),
+			setSettings: (value) => {
+				settings = value;
+				backend?.settings(value);
+			},
 			dispose: () => {
 				disposed = true;
 				observer.disconnect();
@@ -107,7 +113,7 @@ class CanvasUtils {
 						return;
 					}
 					try {
-						loop = new CanvasLoop(request.canvas, program, request.size, { animated: request.animated, report: (report) => scope.postMessage({ kind: 'cost', ...report }) });
+						loop = new CanvasLoop(request.canvas, program, request.size, { animated: request.animated, settings: request.settings, report: (report) => scope.postMessage({ kind: 'cost', ...report }) });
 					} catch (error) {
 						scope.postMessage({ kind: 'failure', message: error instanceof Error ? error.message : String(error) });
 					}
@@ -127,6 +133,9 @@ class CanvasUtils {
 					return;
 				case 'animated':
 					loop?.setAnimated(request.value);
+					return;
+				case 'settings':
+					loop?.settings(request.value);
 					return;
 				case 'stop':
 					loop?.stop();
@@ -149,7 +158,7 @@ class CanvasUtils {
 		return { width: Math.max(1, container.clientWidth), height: Math.max(1, container.clientHeight) };
 	}
 
-	static #workerBackend(options: TCanvasMountOptions, createWorker: () => Worker, canvas: HTMLCanvasElement, onFailure: () => void): TBackend {
+	static #workerBackend(options: TCanvasMountOptions, createWorker: () => Worker, canvas: HTMLCanvasElement, settings: TCanvasSettings, onFailure: () => void): TBackend {
 		const worker = createWorker();
 		let messagesSent = 0;
 		const send = (request: TCanvasWorkerRequest, transfer: Transferable[] = []) => {
@@ -162,7 +171,7 @@ class CanvasUtils {
 		};
 		worker.onerror = onFailure;
 		const offscreen = canvas.transferControlToOffscreen();
-		send({ kind: 'start', canvas: offscreen, program: options.program, size: CanvasUtils.#measure(options.container), animated: options.animated ?? true }, [offscreen]);
+		send({ kind: 'start', canvas: offscreen, program: options.program, size: CanvasUtils.#measure(options.container), animated: options.animated ?? true, settings }, [offscreen]);
 		return {
 			thread: 'worker',
 			resize: (size) => send({ kind: 'resize', size }),
@@ -170,6 +179,7 @@ class CanvasUtils {
 			press: (point) => send({ kind: 'press', point }),
 			color: (value) => send({ kind: 'color', value }),
 			animated: (value) => send({ kind: 'animated', value }),
+			settings: (value) => send({ kind: 'settings', value }),
 			stop: () => {
 				send({ kind: 'stop' });
 				worker.terminate();
@@ -177,9 +187,10 @@ class CanvasUtils {
 		};
 	}
 
-	static #mainBackend(options: TCanvasMountOptions, canvas: HTMLCanvasElement, program: TCanvasProgram): TBackend {
+	static #mainBackend(options: TCanvasMountOptions, canvas: HTMLCanvasElement, program: TCanvasProgram, settings: TCanvasSettings): TBackend {
 		const loop = new CanvasLoop(canvas, program, CanvasUtils.#measure(options.container), {
 			animated: options.animated,
+			settings,
 			report: (report) => options.onReport?.({ ...report, messagesSent: 0 }),
 		});
 		return {
@@ -189,6 +200,7 @@ class CanvasUtils {
 			press: (point) => loop.press(point),
 			color: (value) => loop.color(value),
 			animated: (value) => loop.setAnimated(value),
+			settings: (value) => loop.settings(value),
 			stop: () => loop.stop(),
 		};
 	}

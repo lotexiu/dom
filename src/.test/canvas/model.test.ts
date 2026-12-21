@@ -45,6 +45,31 @@ describe('CanvasLoop', () => {
 		loop.stop();
 	});
 
+	it('passes the settings to every frame and redraws when they change, even when not animated', async () => {
+		vi.useFakeTimers();
+		const { canvas } = fakeCanvas();
+		const frame = vi.fn();
+		const loop = new CanvasLoop(canvas, { create: () => ({ frame }) }, { width: 10, height: 10 }, { animated: false, settings: { mode: 'dark' } });
+		await vi.advanceTimersByTimeAsync(40);
+		expect(frame.mock.calls.at(-1)?.[0].settings).toEqual({ mode: 'dark' });
+		const drawnBefore = frame.mock.calls.length;
+		loop.settings({ mode: 'light' });
+		await vi.advanceTimersByTimeAsync(40);
+		expect(frame.mock.calls.length).toBeGreaterThan(drawnBefore);
+		expect(frame.mock.calls.at(-1)?.[0].settings).toEqual({ mode: 'light' });
+		loop.stop();
+	});
+
+	it('gives empty settings when none were passed', async () => {
+		vi.useFakeTimers();
+		const { canvas } = fakeCanvas();
+		const frame = vi.fn();
+		const loop = new CanvasLoop(canvas, { create: () => ({ frame }) }, { width: 10, height: 10 });
+		await vi.advanceTimersByTimeAsync(40);
+		expect(frame.mock.calls[0][0].settings).toEqual({});
+		loop.stop();
+	});
+
 	it('keeps the previous frame when the program asks for it', async () => {
 		vi.useFakeTimers();
 		const { canvas, context } = fakeCanvas();
