@@ -42,7 +42,7 @@ class GestureUtils {
 			latest = { x: event.clientX, y: event.clientY };
 			cancelFrame ??= FrameUtils.schedule(flush);
 		};
-		const finish = () => {
+		const finish = (cancelled: boolean) => {
 			const pointer = activePointer;
 			if (pointer === undefined) return;
 			activePointer = undefined;
@@ -52,16 +52,17 @@ class GestureUtils {
 			try {
 				handle.releasePointerCapture?.(pointer);
 			} finally {
-				gesture.end();
+				gesture.end(cancelled);
 			}
 		};
 		const end = (event: PointerEvent) => {
 			if (event.pointerId !== activePointer) return;
-			if (event.type === 'pointerup') latest = { x: event.clientX, y: event.clientY };
-			finish();
+			const released = event.type === 'pointerup';
+			if (released) latest = { x: event.clientX, y: event.clientY };
+			finish(!released);
 		};
 		const lost = (event: PointerEvent) => {
-			if (event.pointerId === activePointer) finish();
+			if (event.pointerId === activePointer) finish(true);
 		};
 
 		handle.style.touchAction = 'none';
@@ -71,7 +72,7 @@ class GestureUtils {
 		handle.addEventListener('pointercancel', end);
 		handle.addEventListener('lostpointercapture', lost);
 		return () => {
-			finish();
+			finish(true);
 			handle.removeEventListener('pointerdown', start);
 			handle.removeEventListener('pointermove', move);
 			handle.removeEventListener('pointerup', end);
@@ -83,7 +84,8 @@ class GestureUtils {
 
 	/**
 	 * Wires a `WindowFrame` to the elements of a window: the `[data-window-titlebar]` moves it and each `[data-direction]` handle
-	 * resizes it (the attributes `frame.parts.titlebar()` and `frame.parts.handle(direction)` give). Elements are found when called, so
+	 * resizes it (the attributes `frame.parts.titlebar()` and `frame.parts.handle(direction)` give). Snapping follows the frame's options, and a
+	 * cancelled pointer never snaps. Elements are found when called, so
 	 * render the window first. Returns the function that detaches everything.
 	 * @example
 	 * const stop = GestureUtils.windowFrame(windowElement, notesFrame)
@@ -91,7 +93,7 @@ class GestureUtils {
 	static windowFrame(root: HTMLElement, frame: WindowFrame): () => void {
 		const stops: (() => void)[] = [];
 		const wire = (element: HTMLElement, gesture: Parameters<WindowFrame['startGesture']>[0]) =>
-			stops.push(GestureUtils.track(element, { start: (point) => frame.startGesture(gesture, point), move: frame.pointerMove, end: frame.pointerUp }));
+			stops.push(GestureUtils.track(element, { start: (point) => frame.startGesture(gesture, point), move: frame.pointerMove, end: (cancelled) => (cancelled ? frame.pointerCancel() : frame.pointerUp()) }));
 		const own = (element: Element) => {
 			const window = element.closest('[role="dialog"]');
 			return window === null || window === root || !root.contains(window);

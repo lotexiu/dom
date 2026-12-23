@@ -73,6 +73,21 @@ describe('GestureUtils.windowFrame', () => {
 		expect(frame.gesture()).toBeUndefined();
 	});
 
+	it('snaps when released at an edge and not when the pointer is cancelled', () => {
+		const root = mount();
+		const bar = document.getElementById('bar')!;
+		const frame = new WindowFrame({ value: { x: 100, y: 100, width: 300, height: 200 }, bounds: { x: 0, y: 0, width: 1000, height: 600 }, snap: true });
+		GestureUtils.windowFrame(root, frame);
+		dispatch(bar, 'pointerdown', 150, 110);
+		dispatch(bar, 'pointermove', 2, 300);
+		dispatch(bar, 'pointercancel', 2, 300);
+		expect(frame.placement()).toBeUndefined();
+		dispatch(bar, 'pointerdown', 50, 310);
+		dispatch(bar, 'pointermove', 2, 300);
+		dispatch(bar, 'pointerup', 2, 300);
+		expect(frame.placement()).toBe('left');
+	});
+
 	it('does not move from the buttons of the title bar, and does nothing once detached', () => {
 		const root = mount();
 		const frame = new WindowFrame();

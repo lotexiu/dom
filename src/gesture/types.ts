@@ -6,8 +6,8 @@ type TPointerGesture = {
 	start(point: TPoint): boolean;
 	/** Called with the latest position, at most once per animation frame. */
 	move(point: TPoint): void;
-	/** Called on release, cancel or detach, after a final `move`. */
-	end(): void;
+	/** Called on release, cancel or detach, after a final `move`. `cancelled` is `true` when the pointer was not released (cancelled, lost or detached). */
+	end(cancelled: boolean): void;
 };
 
 /** Options of `GestureUtils.track`. */

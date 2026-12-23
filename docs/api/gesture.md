@@ -32,9 +32,9 @@ Called on the press; return `false` to refuse and let the event through.
 
 Called with the latest position, at most once per animation frame.
 
-#### `end(): void`
+#### `end(cancelled: boolean): void`
 
-Called on release, cancel or detach, after a final `move`.
+Called on release, cancel or detach, after a final `move`. `cancelled` is `true` when the pointer was not released (cancelled, lost or detached).
 
 ---
 
@@ -78,7 +78,8 @@ takes the focus, as a click would give it. Returns the function that detaches ev
 #### `static windowFrame(root: HTMLElement, frame: WindowFrame): () => void`
 
 Wires a `WindowFrame` to the elements of a window: the `[data-window-titlebar]` moves it and each `[data-direction]` handle
-resizes it (the attributes `frame.parts.titlebar()` and `frame.parts.handle(direction)` give). Elements are found when called, so
+resizes it (the attributes `frame.parts.titlebar()` and `frame.parts.handle(direction)` give). Snapping follows the frame's options, and a
+cancelled pointer never snaps. Elements are found when called, so
 render the window first. Returns the function that detaches everything.
 
 **Exemplo**

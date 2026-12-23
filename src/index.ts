@@ -14,6 +14,7 @@ export { ImageUtils } from './image/utils'
 export { InputStateUtils } from './input-state/utils'
 export { PointerUtils } from './pointer/utils'
 export { ScrollUtils } from './scroll/utils'
+export { VisibilityUtils } from './visibility/utils'
 
 // #region Typings
 export type { TCanvasContext, TCanvasSource, TCanvasSize, TCanvasSettings, TCanvasFrame, TCanvasRuntime, TCanvasProgram, TCanvasThread, TCanvasWorkerRequest, TCanvasWorkerResponse, TCanvasReport, TCanvasWorkerScope, TCanvasMountOptions, TCanvasMount } from './canvas/types'
