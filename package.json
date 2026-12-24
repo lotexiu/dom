@@ -1,6 +1,6 @@
 {
   "name": "@lotexiu/dom",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": false,
   "license": "MIT",
   "description": "Ponte entre @lotexiu/typescript e o DOM, sem framework: aplica as partes dos controles headless, prende foco, detecta clique fora, posiciona flutuantes e liga tokens a variáveis CSS.",
@@ -42,7 +42,7 @@
     "release": "pnpm build && npm publish ./dist --access public"
   },
   "peerDependencies": {
-    "@lotexiu/typescript": "^3.3.0"
+    "@lotexiu/typescript": "^3.4.0"
   },
   "devDependencies": {
     "@lotexiu/typescript": "workspace:*",
