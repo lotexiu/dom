@@ -22,7 +22,7 @@ describe('CanvasLoop', () => {
 		const loop = new CanvasLoop(canvas, program, { width: 801, height: 400 });
 		expect(canvas.width).toBe(400);
 		expect(canvas.height).toBe(200);
-		expect(create).toHaveBeenCalledWith({ width: 400, height: 200 });
+		expect(create).toHaveBeenCalledWith({ width: 400, height: 200 }, expect.any(Function));
 		loop.resize({ width: 100, height: 100 });
 		expect(canvas.width).toBe(50);
 		expect(create).toHaveBeenCalledTimes(2);
@@ -83,7 +83,7 @@ describe('CanvasLoop', () => {
 		const loop = new CanvasLoop(canvas, { create }, { width: 200, height: 100 }, { pace: { resolution: 0.5 } });
 		expect(canvas.width).toBe(100);
 		expect(setTransform).toHaveBeenLastCalledWith(0.5, 0, 0, 0.5, 0, 0);
-		expect(create).toHaveBeenLastCalledWith({ width: 200, height: 100 });
+		expect(create).toHaveBeenLastCalledWith({ width: 200, height: 100 }, expect.any(Function));
 		loop.pace({ framesPerSecond: 30, resolution: 0.5 });
 		expect(create).toHaveBeenCalledTimes(1);
 		loop.pace({ resolution: 1 });

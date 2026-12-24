@@ -82,7 +82,7 @@ class CanvasUtils {
 
 		const observer = new ResizeObserver(() => backend?.resize(CanvasUtils.#measure(container)));
 		observer.observe(container);
-		const stopPointer = options.interactive === true ? CanvasUtils.#forwardPointer(container, view, options.colorVariable ?? CANVAS_DEFAULTS.COLOR_VARIABLE, () => backend) : () => {};
+		const stopPointer = options.interactive === true ? CanvasUtils.#forwardPointer(options, view, () => backend) : () => {};
 
 		return {
 			setAnimated: (value) => backend?.animated(value),
@@ -119,7 +119,7 @@ class CanvasUtils {
 						return;
 					}
 					try {
-						loop = new CanvasLoop(request.canvas, program, request.size, { animated: request.animated, settings: request.settings, pace: request.pace, report: (report) => scope.postMessage({ kind: 'cost', ...report }) });
+						loop = new CanvasLoop(request.canvas, program, request.size, { animated: request.animated, settings: request.settings, pace: request.pace, report: (report) => scope.postMessage({ kind: 'cost', ...report }), emit: (name, detail) => scope.postMessage({ kind: 'event', name, detail }) });
 					} catch (error) {
 						scope.postMessage({ kind: 'failure', message: error instanceof Error ? error.message : String(error) });
 					}
@@ -176,6 +176,7 @@ class CanvasUtils {
 		};
 		worker.onmessage = (event: MessageEvent<TCanvasWorkerResponse>) => {
 			if (event.data.kind === 'cost') options.onReport?.({ milliseconds: event.data.milliseconds, framesPerSecond: event.data.framesPerSecond, messagesSent });
+			else if (event.data.kind === 'event') options.onEvent?.(event.data.name, event.data.detail);
 			else onFailure();
 		};
 		worker.onerror = onFailure;
@@ -203,6 +204,7 @@ class CanvasUtils {
 			settings,
 			pace,
 			report: (report) => options.onReport?.({ ...report, messagesSent: 0 }),
+			emit: options.onEvent,
 		});
 		return {
 			thread: 'main',
@@ -217,14 +219,33 @@ class CanvasUtils {
 		};
 	}
 
-	static #forwardPointer(container: HTMLElement, view: Window, colorVariable: string, backend: () => TBackend | undefined): () => void {
+	static #forwardPointer(options: TCanvasMountOptions, view: Window, backend: () => TBackend | undefined): () => void {
+		const { container, colorVariable = CANVAS_DEFAULTS.COLOR_VARIABLE } = options;
+		let inside = false;
+		let acceptedPress: boolean | undefined;
 		const locate = (event: PointerEvent): TPoint => {
 			const bounds = container.getBoundingClientRect();
 			return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
 		};
-		const handleMove = (event: PointerEvent) => backend()?.pointer(locate(event));
-		const handleDown = (event: PointerEvent) => backend()?.press(locate(event));
-		const handleLeave = () => backend()?.pointer(undefined);
+		const accepts = (event: PointerEvent) => options.acceptsPointer?.(event) ?? true;
+		const handleLeave = () => {
+			if (inside) backend()?.pointer(undefined);
+			inside = false;
+		};
+		const handleMove = (event: PointerEvent) => {
+			if (event.buttons === 0) acceptedPress = undefined;
+			if (!(acceptedPress ?? accepts(event))) return handleLeave();
+			inside = true;
+			backend()?.pointer(locate(event));
+		};
+		const handleDown = (event: PointerEvent) => {
+			acceptedPress = accepts(event);
+			if (acceptedPress) backend()?.press(locate(event));
+			else handleLeave();
+		};
+		const handleRelease = () => {
+			acceptedPress = undefined;
+		};
 		const root = container.ownerDocument.documentElement;
 		let lastColor = '';
 		const syncColor = () => {
@@ -235,6 +256,7 @@ class CanvasUtils {
 		};
 		view.addEventListener('pointermove', handleMove, { passive: true });
 		view.addEventListener('pointerdown', handleDown, { passive: true });
+		for (const name of ['pointerup', 'pointercancel']) view.addEventListener(name, handleRelease, { capture: true, passive: true });
 		root.addEventListener('pointerleave', handleLeave);
 		syncColor();
 		const timer = view.setInterval(syncColor, CANVAS_DEFAULTS.COLOR_POLL_MILLISECONDS);
@@ -242,6 +264,7 @@ class CanvasUtils {
 			view.clearInterval(timer);
 			view.removeEventListener('pointermove', handleMove);
 			view.removeEventListener('pointerdown', handleDown);
+			for (const name of ['pointerup', 'pointercancel']) view.removeEventListener(name, handleRelease, { capture: true });
 			root.removeEventListener('pointerleave', handleLeave);
 		};
 	}

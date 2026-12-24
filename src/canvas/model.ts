@@ -1,7 +1,7 @@
 import { FrameLoop } from '@lotexiu/typescript';
 import type { TFrameCostReport, TPoint } from '@lotexiu/typescript';
 import { CANVAS_DEFAULTS } from './declarations';
-import type { TCanvasContext, TCanvasPace, TCanvasProgram, TCanvasRuntime, TCanvasSettings, TCanvasSize, TCanvasSource } from './types';
+import type { TCanvasContext, TCanvasEmit, TCanvasPace, TCanvasProgram, TCanvasRuntime, TCanvasSettings, TCanvasSize, TCanvasSource } from './types';
 
 /**
  * Runs a `TCanvasProgram` on a canvas with a `FrameLoop`: sizes the canvas, creates the runtime, clears and draws each frame and feeds it
@@ -17,6 +17,7 @@ class CanvasLoop {
 	readonly #context: TCanvasContext;
 	readonly #scale: number;
 	readonly #loop: FrameLoop;
+	readonly #emit: TCanvasEmit;
 	#runtime: TCanvasRuntime | undefined;
 	#pointer: TPoint | undefined;
 	#previousPointer: TPoint | undefined;
@@ -28,7 +29,7 @@ class CanvasLoop {
 	#drawingSize: TCanvasSize;
 
 	/** Starts drawing `program` on `canvas`. Throws if the canvas has no 2D context. */
-	constructor(canvas: TCanvasSource, program: TCanvasProgram, size: TCanvasSize, options: { readonly animated?: boolean; readonly settings?: TCanvasSettings; readonly pace?: TCanvasPace; readonly report?: (report: TFrameCostReport) => void } = {}) {
+	constructor(canvas: TCanvasSource, program: TCanvasProgram, size: TCanvasSize, options: { readonly animated?: boolean; readonly settings?: TCanvasSettings; readonly pace?: TCanvasPace; readonly report?: (report: TFrameCostReport) => void; readonly emit?: TCanvasEmit } = {}) {
 		const context = (canvas as HTMLCanvasElement).getContext('2d') as TCanvasContext | null;
 		if (context === null) throw new Error('Canvas 2D context is not available');
 		this.#canvas = canvas;
@@ -37,6 +38,7 @@ class CanvasLoop {
 		this.#scale = program.scale ?? 1;
 		this.#settings = options.settings ?? CANVAS_DEFAULTS.NO_SETTINGS;
 		this.#animated = options.animated ?? true;
+		this.#emit = options.emit ?? CANVAS_DEFAULTS.IGNORE_EVENT;
 		this.#size = size;
 		this.#drawingSize = size;
 		this.#resolution = options.pace?.resolution ?? 1;
@@ -119,7 +121,7 @@ class CanvasLoop {
 		this.#canvas.width = Math.max(1, Math.round(width * this.#resolution));
 		this.#canvas.height = Math.max(1, Math.round(height * this.#resolution));
 		if (this.#resolution !== 1) this.#context.setTransform(this.#canvas.width / width, 0, 0, this.#canvas.height / height, 0, 0);
-		this.#runtime = this.#program.create(this.#drawingSize);
+		this.#runtime = this.#program.create(this.#drawingSize, this.#emit);
 	}
 
 	#scaled(point: TPoint): TPoint {

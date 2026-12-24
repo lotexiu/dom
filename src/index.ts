@@ -18,7 +18,7 @@ export { StorageUtils } from './storage/utils'
 export { VisibilityUtils } from './visibility/utils'
 
 // #region Typings
-export type { TCanvasContext, TCanvasSource, TCanvasSize, TCanvasSettings, TCanvasPace, TCanvasFrame, TCanvasRuntime, TCanvasProgram, TCanvasThread, TCanvasWorkerRequest, TCanvasWorkerResponse, TCanvasReport, TCanvasWorkerScope, TCanvasMountOptions, TCanvasMount } from './canvas/types'
+export type { TCanvasContext, TCanvasSource, TCanvasSize, TCanvasSettings, TCanvasPace, TCanvasFrame, TCanvasRuntime, TCanvasEmit, TCanvasProgram, TCanvasThread, TCanvasWorkerRequest, TCanvasWorkerResponse, TCanvasReport, TCanvasWorkerScope, TCanvasMountOptions, TCanvasMount } from './canvas/types'
 export type { TChooseFileOptions } from './file/types'
 export type { TPointerGesture, TGestureOptions } from './gesture/types'
 export type { TReadPixelsOptions } from './image/types'

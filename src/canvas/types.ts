@@ -37,7 +37,7 @@ type TCanvasFrame = {
 	readonly seconds: number;
 	/** Seconds since the previous frame. */
 	readonly deltaSeconds: number;
-	/** Where the pointer is, in canvas pixels, or `undefined` when it left the page. */
+	/** Where the pointer is, in canvas pixels, or `undefined` when it left the page or is over something `acceptsPointer` refused. */
 	readonly pointer: TPoint | undefined;
 	/** The accent color read from the page (`--accent` by default). */
 	readonly color: string;
@@ -57,10 +57,13 @@ type TCanvasRuntime = {
 	readonly pointerDown?: (point: TPoint) => void;
 };
 
+/** Tells the page that something happened in the drawing, such as a collision, so it can react outside the canvas (play a sound, count points). `detail` must survive `postMessage`. */
+type TCanvasEmit = (name: string, detail?: TCanvasSettings) => void;
+
 /** A drawing program: a factory of runtimes, plus how it wants to be run. Make it pure so it works on both threads. */
 type TCanvasProgram = {
-	/** Creates the runtime for a canvas of `size` (called again whenever the canvas is resized). */
-	readonly create: (size: TCanvasSize) => TCanvasRuntime;
+	/** Creates the runtime for a canvas of `size` (called again whenever the canvas is resized). `emit` reaches the page's `onEvent`; it is always given by `mount` and `CanvasLoop`, and may be left out by who calls `create` by hand. */
+	readonly create: (size: TCanvasSize, emit?: TCanvasEmit) => TCanvasRuntime;
 	/** Canvas pixels per CSS pixel; below `1` draws smaller and lets the browser scale up, which is cheap for soft backgrounds. Default `1`. */
 	readonly scale?: number;
 	/** Cap on frames per second. Default: every frame. */
@@ -85,7 +88,7 @@ type TCanvasWorkerRequest =
 	| { readonly kind: 'stop' };
 
 /** Messages the worker sends back. */
-type TCanvasWorkerResponse = ({ readonly kind: 'cost' } & TFrameCostReport) | { readonly kind: 'failure'; readonly message: string };
+type TCanvasWorkerResponse = ({ readonly kind: 'cost' } & TFrameCostReport) | { readonly kind: 'event'; readonly name: string; readonly detail?: TCanvasSettings } | { readonly kind: 'failure'; readonly message: string };
 
 /** What the host reports about a canvas every half second. */
 type TCanvasReport = TFrameCostReport & {
@@ -113,6 +116,12 @@ type TCanvasMountOptions = {
 	readonly fallback?: TCanvasProgram;
 	/** Forward the pointer and the accent color to the program. Default `false`. */
 	readonly interactive?: boolean;
+	/**
+	 * Which pointer events reach the program when `interactive`. Return `false` for the ones over something else, such as a window in front
+	 * of a background: the program then sees the pointer leave. The answer given when a button goes down holds until it is released, so
+	 * dragging something over the canvas never reaches it. Default: every event of the page.
+	 */
+	readonly acceptsPointer?: (event: PointerEvent) => boolean;
 	/** Draw continuously. Default `true`. */
 	readonly animated?: boolean;
 	/** Values the program reads in `frame.settings`, such as the color mode. Change them later with `setSettings`. */
@@ -123,6 +132,8 @@ type TCanvasMountOptions = {
 	readonly colorVariable?: string;
 	/** Called every half second with the cost of drawing. */
 	readonly onReport?: (report: TCanvasReport) => void;
+	/** Called when the program calls `emit`, on either thread. */
+	readonly onEvent?: TCanvasEmit;
 	/** Called when the canvas starts being drawn, with where. */
 	readonly onThread?: (thread: TCanvasThread) => void;
 };
@@ -147,6 +158,7 @@ export type {
 	TCanvasPace,
 	TCanvasFrame,
 	TCanvasRuntime,
+	TCanvasEmit,
 	TCanvasProgram,
 	TCanvasThread,
 	TCanvasWorkerRequest,

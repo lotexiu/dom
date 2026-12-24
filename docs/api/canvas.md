@@ -14,6 +14,7 @@ _Gerado por `src/.scripts/doc/generate.ts` a partir do código-fonte — não ed
 | [`TCanvasPace`](#tcanvaspace) | tipo | How much a canvas may spend drawing, chosen by the page. |
 | [`TCanvasFrame`](#tcanvasframe) | tipo | What a program receives each frame. Sizes are in drawing pixels: CSS pixels times the program's `scale`, whatever the resolution chosen in `TCanvasPace`. |
 | [`TCanvasRuntime`](#tcanvasruntime) | tipo | The state of one program on one canvas: draws frames and may react to the pointer. |
+| [`TCanvasEmit`](#tcanvasemit) | tipo | Tells the page that something happened in the drawing, such as a collision, so it can react outside the canvas (play a sound, count points). `detail` must survive `postMessage`. |
 | [`TCanvasProgram`](#tcanvasprogram) | tipo | A drawing program: a factory of runtimes, plus how it wants to be run. Make it pure so it works on both threads. |
 | [`TCanvasThread`](#tcanvasthread) | tipo | Where a canvas is being drawn. |
 | [`TCanvasWorkerRequest`](#tcanvasworkerrequest) | tipo | Messages the page sends to the worker. |
@@ -47,7 +48,7 @@ loop.stop()
 
 ### Construtor
 
-#### `constructor(canvas: TCanvasSource, program: TCanvasProgram, size: TCanvasSize, options: { readonly animated?: boolean; readonly settings?: TCanvasSettings; readonly pace?: TCanvasPace; readonly report?: (report: TFrameCostReport) => void } = {})`
+#### `constructor(canvas: TCanvasSource, program: TCanvasProgram, size: TCanvasSize, options: { readonly animated?: boolean; readonly settings?: TCanvasSettings; readonly pace?: TCanvasPace; readonly report?: (report: TFrameCostReport) => void; readonly emit?: TCanvasEmit } = {})`
 
 Starts drawing `program` on `canvas`. Throws if the canvas has no 2D context.
 
@@ -201,7 +202,7 @@ Seconds since the previous frame.
 
 #### `readonly pointer: TPoint | undefined`
 
-Where the pointer is, in canvas pixels, or `undefined` when it left the page.
+Where the pointer is, in canvas pixels, or `undefined` when it left the page or is over something `acceptsPointer` refused.
 
 #### `readonly color: string`
 
@@ -243,9 +244,21 @@ The pointer was pressed at `point`.
 
 ---
 
-## `TCanvasProgram`
+## `TCanvasEmit`
 
 tipo · [src/canvas/types.ts:61](../../src/canvas/types.ts#L61)
+
+Tells the page that something happened in the drawing, such as a collision, so it can react outside the canvas (play a sound, count points). `detail` must survive `postMessage`.
+
+```ts
+type TCanvasEmit = (name: string, detail?: TCanvasSettings) => void
+```
+
+---
+
+## `TCanvasProgram`
+
+tipo · [src/canvas/types.ts:64](../../src/canvas/types.ts#L64)
 
 A drawing program: a factory of runtimes, plus how it wants to be run. Make it pure so it works on both threads.
 
@@ -255,9 +268,9 @@ type TCanvasProgram = { … }
 
 ### Propriedades
 
-#### `readonly create: (size: TCanvasSize) => TCanvasRuntime`
+#### `readonly create: (size: TCanvasSize, emit?: TCanvasEmit) => TCanvasRuntime`
 
-Creates the runtime for a canvas of `size` (called again whenever the canvas is resized).
+Creates the runtime for a canvas of `size` (called again whenever the canvas is resized). `emit` reaches the page's `onEvent`; it is always given by `mount` and `CanvasLoop`, and may be left out by who calls `create` by hand.
 
 #### `readonly scale?: number`
 
@@ -275,7 +288,7 @@ Skip clearing between frames, for trails. Default `false`.
 
 ## `TCanvasThread`
 
-tipo · [src/canvas/types.ts:73](../../src/canvas/types.ts#L73)
+tipo · [src/canvas/types.ts:76](../../src/canvas/types.ts#L76)
 
 Where a canvas is being drawn.
 
@@ -287,7 +300,7 @@ type TCanvasThread = 'worker' | 'main'
 
 ## `TCanvasWorkerRequest`
 
-tipo · [src/canvas/types.ts:76](../../src/canvas/types.ts#L76)
+tipo · [src/canvas/types.ts:79](../../src/canvas/types.ts#L79)
 
 Messages the page sends to the worker.
 
@@ -308,19 +321,19 @@ type TCanvasWorkerRequest =
 
 ## `TCanvasWorkerResponse`
 
-tipo · [src/canvas/types.ts:88](../../src/canvas/types.ts#L88)
+tipo · [src/canvas/types.ts:91](../../src/canvas/types.ts#L91)
 
 Messages the worker sends back.
 
 ```ts
-type TCanvasWorkerResponse = ({ readonly kind: 'cost' } & TFrameCostReport) | { readonly kind: 'failure'; readonly message: string }
+type TCanvasWorkerResponse = ({ readonly kind: 'cost' } & TFrameCostReport) | { readonly kind: 'event'; readonly name: string; readonly detail?: TCanvasSettings } | { readonly kind: 'failure'; readonly message: string }
 ```
 
 ---
 
 ## `TCanvasReport`
 
-tipo · [src/canvas/types.ts:91](../../src/canvas/types.ts#L91)
+tipo · [src/canvas/types.ts:94](../../src/canvas/types.ts#L94)
 
 What the host reports about a canvas every half second.
 
@@ -335,7 +348,7 @@ type TCanvasReport = TFrameCostReport & {
 
 ## `TCanvasWorkerScope`
 
-tipo · [src/canvas/types.ts:97](../../src/canvas/types.ts#L97)
+tipo · [src/canvas/types.ts:100](../../src/canvas/types.ts#L100)
 
 The part of a worker's global scope that `CanvasUtils.serve` uses.
 
@@ -357,7 +370,7 @@ Sends a message to the page.
 
 ## `TCanvasMountOptions`
 
-tipo · [src/canvas/types.ts:105](../../src/canvas/types.ts#L105)
+tipo · [src/canvas/types.ts:108](../../src/canvas/types.ts#L108)
 
 Options of `CanvasUtils.mount`.
 
@@ -387,6 +400,12 @@ The same program for the main thread; used when there is no worker or it fails. 
 
 Forward the pointer and the accent color to the program. Default `false`.
 
+#### `readonly acceptsPointer?: (event: PointerEvent) => boolean`
+
+Which pointer events reach the program when `interactive`. Return `false` for the ones over something else, such as a window in front
+of a background: the program then sees the pointer leave. The answer given when a button goes down holds until it is released, so
+dragging something over the canvas never reaches it. Default: every event of the page.
+
 #### `readonly animated?: boolean`
 
 Draw continuously. Default `true`.
@@ -407,6 +426,10 @@ CSS custom property that holds the accent color. Default `--accent`.
 
 Called every half second with the cost of drawing.
 
+#### `readonly onEvent?: TCanvasEmit`
+
+Called when the program calls `emit`, on either thread.
+
 #### `readonly onThread?: (thread: TCanvasThread) => void`
 
 Called when the canvas starts being drawn, with where.
@@ -415,7 +438,7 @@ Called when the canvas starts being drawn, with where.
 
 ## `TCanvasMount`
 
-tipo · [src/canvas/types.ts:131](../../src/canvas/types.ts#L131)
+tipo · [src/canvas/types.ts:142](../../src/canvas/types.ts#L142)
 
 A mounted canvas.
 
