@@ -14,6 +14,7 @@ export { ImageUtils } from './image/utils'
 export { InputStateUtils } from './input-state/utils'
 export { PointerUtils } from './pointer/utils'
 export { ScrollUtils } from './scroll/utils'
+export { StorageUtils } from './storage/utils'
 export { VisibilityUtils } from './visibility/utils'
 
 // #region Typings
