@@ -76,6 +76,37 @@ describe('CanvasLoop', () => {
 		loop.stop();
 	});
 
+	it('draws fewer pixels at a lower resolution without changing the size the program sees', () => {
+		const setTransform = vi.fn();
+		const canvas = { width: 0, height: 0, getContext: () => ({ clearRect: vi.fn(), setTransform }) } as unknown as TCanvasSource;
+		const create = vi.fn(() => ({ frame: vi.fn() }));
+		const loop = new CanvasLoop(canvas, { create }, { width: 200, height: 100 }, { pace: { resolution: 0.5 } });
+		expect(canvas.width).toBe(100);
+		expect(setTransform).toHaveBeenLastCalledWith(0.5, 0, 0, 0.5, 0, 0);
+		expect(create).toHaveBeenLastCalledWith({ width: 200, height: 100 });
+		loop.pace({ framesPerSecond: 30, resolution: 0.5 });
+		expect(create).toHaveBeenCalledTimes(1);
+		loop.pace({ resolution: 1 });
+		expect(canvas.width).toBe(200);
+		expect(create).toHaveBeenCalledTimes(2);
+		loop.stop();
+	});
+
+	it('caps the frames by the lowest of the program and the pace', async () => {
+		vi.useFakeTimers();
+		const { canvas } = fakeCanvas();
+		const frame = vi.fn();
+		const loop = new CanvasLoop(canvas, { framesPerSecond: 20, create: () => ({ frame }) }, { width: 10, height: 10 }, { pace: { framesPerSecond: 60 } });
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(frame.mock.calls.length).toBeLessThanOrEqual(21);
+		frame.mockClear();
+		loop.pace({ framesPerSecond: 5 });
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(frame.mock.calls.length).toBeLessThanOrEqual(6);
+		expect(frame.mock.calls.length).toBeGreaterThan(2);
+		loop.stop();
+	});
+
 	it('gives empty settings when none were passed', async () => {
 		vi.useFakeTimers();
 		const { canvas } = fakeCanvas();

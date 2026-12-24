@@ -17,13 +17,21 @@ type TCanvasSize = {
 /** Plain values the page passes to a program, such as the color mode; they must survive `postMessage`. */
 type TCanvasSettings = Readonly<Record<string, string | number | boolean>>;
 
-/** What a program receives each frame. Sizes are in canvas pixels (CSS pixels times the program's `scale`). */
+/** How much a canvas may spend drawing, chosen by the page. */
+type TCanvasPace = {
+	/** Cap on frames per second. A program with its own cap never goes above it. `0` pauses and keeps the last picture. Default: the program's cap, or every frame. */
+	readonly framesPerSecond?: number;
+	/** Multiplies the pixels of the canvas without changing the size of what is drawn; `0.5` draws a quarter of the pixels. Default `1`. */
+	readonly resolution?: number;
+};
+
+/** What a program receives each frame. Sizes are in drawing pixels: CSS pixels times the program's `scale`, whatever the resolution chosen in `TCanvasPace`. */
 type TCanvasFrame = {
 	/** Where to draw. */
 	readonly context: TCanvasContext;
-	/** Canvas width in pixels. */
+	/** Width of the drawing. */
 	readonly width: number;
-	/** Canvas height in pixels. */
+	/** Height of the drawing. */
 	readonly height: number;
 	/** Seconds since the program started. */
 	readonly seconds: number;
@@ -66,13 +74,14 @@ type TCanvasThread = 'worker' | 'main';
 
 /** Messages the page sends to the worker. */
 type TCanvasWorkerRequest =
-	| { readonly kind: 'start'; readonly canvas: OffscreenCanvas; readonly program: string; readonly size: TCanvasSize; readonly animated: boolean; readonly settings: TCanvasSettings }
+	| { readonly kind: 'start'; readonly canvas: OffscreenCanvas; readonly program: string; readonly size: TCanvasSize; readonly animated: boolean; readonly settings: TCanvasSettings; readonly pace?: TCanvasPace }
 	| { readonly kind: 'resize'; readonly size: TCanvasSize }
 	| { readonly kind: 'pointer'; readonly point: TPoint | undefined }
 	| { readonly kind: 'press'; readonly point: TPoint }
 	| { readonly kind: 'color'; readonly value: string }
 	| { readonly kind: 'animated'; readonly value: boolean }
 	| { readonly kind: 'settings'; readonly value: TCanvasSettings }
+	| { readonly kind: 'pace'; readonly value: TCanvasPace }
 	| { readonly kind: 'stop' };
 
 /** Messages the worker sends back. */
@@ -108,6 +117,8 @@ type TCanvasMountOptions = {
 	readonly animated?: boolean;
 	/** Values the program reads in `frame.settings`, such as the color mode. Change them later with `setSettings`. */
 	readonly settings?: TCanvasSettings;
+	/** Cap on frames per second and resolution of the drawing. Change them later with `setPace`. */
+	readonly pace?: TCanvasPace;
 	/** CSS custom property that holds the accent color. Default `--accent`. */
 	readonly colorVariable?: string;
 	/** Called every half second with the cost of drawing. */
@@ -122,6 +133,8 @@ type TCanvasMount = {
 	readonly setAnimated: (value: boolean) => void;
 	/** Replaces the settings the program receives and draws a frame with them, even when not animated. */
 	readonly setSettings: (settings: TCanvasSettings) => void;
+	/** Changes the cap on frames per second and the resolution; a new resolution restarts the program. */
+	readonly setPace: (pace: TCanvasPace) => void;
 	/** Stops drawing, ends the worker and removes the canvas and listeners. */
 	readonly dispose: () => void;
 };
@@ -131,6 +144,7 @@ export type {
 	TCanvasSource,
 	TCanvasSize,
 	TCanvasSettings,
+	TCanvasPace,
 	TCanvasFrame,
 	TCanvasRuntime,
 	TCanvasProgram,

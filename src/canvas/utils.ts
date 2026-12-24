@@ -1,7 +1,7 @@
 import type { TPoint } from '@lotexiu/typescript';
 import { CANVAS_DEFAULTS } from './declarations';
 import { CanvasLoop } from './model';
-import type { TCanvasMount, TCanvasMountOptions, TCanvasProgram, TCanvasSettings, TCanvasSize, TCanvasThread, TCanvasWorkerRequest, TCanvasWorkerResponse, TCanvasWorkerScope } from './types';
+import type { TCanvasMount, TCanvasMountOptions, TCanvasPace, TCanvasProgram, TCanvasSettings, TCanvasSize, TCanvasThread, TCanvasWorkerRequest, TCanvasWorkerResponse, TCanvasWorkerScope } from './types';
 
 type TBackend = {
 	readonly thread: TCanvasThread;
@@ -11,6 +11,7 @@ type TBackend = {
 	readonly color: (value: string) => void;
 	readonly animated: (value: boolean) => void;
 	readonly settings: (value: TCanvasSettings) => void;
+	readonly pace: (value: TCanvasPace) => void;
 	readonly stop: () => void;
 };
 
@@ -46,6 +47,7 @@ class CanvasUtils {
 		let backend: TBackend | undefined;
 		let disposed = false;
 		let settings = options.settings ?? CANVAS_DEFAULTS.NO_SETTINGS;
+		let pace = options.pace ?? CANVAS_DEFAULTS.FULL_PACE;
 
 		const release = () => {
 			backend?.stop();
@@ -56,14 +58,14 @@ class CanvasUtils {
 		const startMain = () => {
 			if (options.fallback === undefined) return;
 			canvas = CanvasUtils.#createCanvas(container);
-			backend = CanvasUtils.#mainBackend(options, canvas, options.fallback, settings);
+			backend = CanvasUtils.#mainBackend(options, canvas, options.fallback, settings, pace);
 			options.onThread?.('main');
 		};
 		const start = () => {
 			if (options.createWorker !== undefined && CanvasUtils.supportsWorker()) {
 				try {
 					canvas = CanvasUtils.#createCanvas(container);
-					backend = CanvasUtils.#workerBackend(options, options.createWorker, canvas, settings, () => {
+					backend = CanvasUtils.#workerBackend(options, options.createWorker, canvas, settings, pace, () => {
 						if (disposed) return;
 						release();
 						startMain();
@@ -87,6 +89,10 @@ class CanvasUtils {
 			setSettings: (value) => {
 				settings = value;
 				backend?.settings(value);
+			},
+			setPace: (value) => {
+				pace = value;
+				backend?.pace(value);
 			},
 			dispose: () => {
 				disposed = true;
@@ -113,7 +119,7 @@ class CanvasUtils {
 						return;
 					}
 					try {
-						loop = new CanvasLoop(request.canvas, program, request.size, { animated: request.animated, settings: request.settings, report: (report) => scope.postMessage({ kind: 'cost', ...report }) });
+						loop = new CanvasLoop(request.canvas, program, request.size, { animated: request.animated, settings: request.settings, pace: request.pace, report: (report) => scope.postMessage({ kind: 'cost', ...report }) });
 					} catch (error) {
 						scope.postMessage({ kind: 'failure', message: error instanceof Error ? error.message : String(error) });
 					}
@@ -137,6 +143,9 @@ class CanvasUtils {
 				case 'settings':
 					loop?.settings(request.value);
 					return;
+				case 'pace':
+					loop?.pace(request.value);
+					return;
 				case 'stop':
 					loop?.stop();
 					loop = undefined;
@@ -158,7 +167,7 @@ class CanvasUtils {
 		return { width: Math.max(1, container.clientWidth), height: Math.max(1, container.clientHeight) };
 	}
 
-	static #workerBackend(options: TCanvasMountOptions, createWorker: () => Worker, canvas: HTMLCanvasElement, settings: TCanvasSettings, onFailure: () => void): TBackend {
+	static #workerBackend(options: TCanvasMountOptions, createWorker: () => Worker, canvas: HTMLCanvasElement, settings: TCanvasSettings, pace: TCanvasPace, onFailure: () => void): TBackend {
 		const worker = createWorker();
 		let messagesSent = 0;
 		const send = (request: TCanvasWorkerRequest, transfer: Transferable[] = []) => {
@@ -171,7 +180,7 @@ class CanvasUtils {
 		};
 		worker.onerror = onFailure;
 		const offscreen = canvas.transferControlToOffscreen();
-		send({ kind: 'start', canvas: offscreen, program: options.program, size: CanvasUtils.#measure(options.container), animated: options.animated ?? true, settings }, [offscreen]);
+		send({ kind: 'start', canvas: offscreen, program: options.program, size: CanvasUtils.#measure(options.container), animated: options.animated ?? true, settings, pace }, [offscreen]);
 		return {
 			thread: 'worker',
 			resize: (size) => send({ kind: 'resize', size }),
@@ -180,6 +189,7 @@ class CanvasUtils {
 			color: (value) => send({ kind: 'color', value }),
 			animated: (value) => send({ kind: 'animated', value }),
 			settings: (value) => send({ kind: 'settings', value }),
+			pace: (value) => send({ kind: 'pace', value }),
 			stop: () => {
 				send({ kind: 'stop' });
 				worker.terminate();
@@ -187,10 +197,11 @@ class CanvasUtils {
 		};
 	}
 
-	static #mainBackend(options: TCanvasMountOptions, canvas: HTMLCanvasElement, program: TCanvasProgram, settings: TCanvasSettings): TBackend {
+	static #mainBackend(options: TCanvasMountOptions, canvas: HTMLCanvasElement, program: TCanvasProgram, settings: TCanvasSettings, pace: TCanvasPace): TBackend {
 		const loop = new CanvasLoop(canvas, program, CanvasUtils.#measure(options.container), {
 			animated: options.animated,
 			settings,
+			pace,
 			report: (report) => options.onReport?.({ ...report, messagesSent: 0 }),
 		});
 		return {
@@ -201,6 +212,7 @@ class CanvasUtils {
 			color: (value) => loop.color(value),
 			animated: (value) => loop.setAnimated(value),
 			settings: (value) => loop.settings(value),
+			pace: (value) => loop.pace(value),
 			stop: () => loop.stop(),
 		};
 	}

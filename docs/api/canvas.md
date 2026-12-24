@@ -11,7 +11,8 @@ _Gerado por `src/.scripts/doc/generate.ts` a partir do código-fonte — não ed
 | [`TCanvasSource`](#tcanvassource) | tipo | A drawing surface: a `<canvas>` or an `OffscreenCanvas`. |
 | [`TCanvasSize`](#tcanvassize) | tipo | Width and height in CSS pixels. |
 | [`TCanvasSettings`](#tcanvassettings) | tipo | Plain values the page passes to a program, such as the color mode; they must survive `postMessage`. |
-| [`TCanvasFrame`](#tcanvasframe) | tipo | What a program receives each frame. Sizes are in canvas pixels (CSS pixels times the program's `scale`). |
+| [`TCanvasPace`](#tcanvaspace) | tipo | How much a canvas may spend drawing, chosen by the page. |
+| [`TCanvasFrame`](#tcanvasframe) | tipo | What a program receives each frame. Sizes are in drawing pixels: CSS pixels times the program's `scale`, whatever the resolution chosen in `TCanvasPace`. |
 | [`TCanvasRuntime`](#tcanvasruntime) | tipo | The state of one program on one canvas: draws frames and may react to the pointer. |
 | [`TCanvasProgram`](#tcanvasprogram) | tipo | A drawing program: a factory of runtimes, plus how it wants to be run. Make it pure so it works on both threads. |
 | [`TCanvasThread`](#tcanvasthread) | tipo | Where a canvas is being drawn. |
@@ -46,7 +47,7 @@ loop.stop()
 
 ### Construtor
 
-#### `constructor(canvas: TCanvasSource, program: TCanvasProgram, size: TCanvasSize, options: { readonly animated?: boolean; readonly settings?: TCanvasSettings; readonly report?: (report: TFrameCostReport) => void } = {})`
+#### `constructor(canvas: TCanvasSource, program: TCanvasProgram, size: TCanvasSize, options: { readonly animated?: boolean; readonly settings?: TCanvasSettings; readonly pace?: TCanvasPace; readonly report?: (report: TFrameCostReport) => void } = {})`
 
 Starts drawing `program` on `canvas`. Throws if the canvas has no 2D context.
 
@@ -71,6 +72,10 @@ Sets the accent color the program receives.
 #### `settings(value: TCanvasSettings): void`
 
 Replaces the settings the program receives and draws a frame with them.
+
+#### `pace(value: TCanvasPace): void`
+
+Changes the cap on frames per second and the resolution. The program restarts only when the resolution changes.
 
 #### `setAnimated(value: boolean): void`
 
@@ -140,11 +145,33 @@ type TCanvasSettings = Readonly<Record<string, string | number | boolean>>
 
 ---
 
-## `TCanvasFrame`
+## `TCanvasPace`
 
 tipo · [src/canvas/types.ts:21](../../src/canvas/types.ts#L21)
 
-What a program receives each frame. Sizes are in canvas pixels (CSS pixels times the program's `scale`).
+How much a canvas may spend drawing, chosen by the page.
+
+```ts
+type TCanvasPace = { … }
+```
+
+### Propriedades
+
+#### `readonly framesPerSecond?: number`
+
+Cap on frames per second. A program with its own cap never goes above it. `0` pauses and keeps the last picture. Default: the program's cap, or every frame.
+
+#### `readonly resolution?: number`
+
+Multiplies the pixels of the canvas without changing the size of what is drawn; `0.5` draws a quarter of the pixels. Default `1`.
+
+---
+
+## `TCanvasFrame`
+
+tipo · [src/canvas/types.ts:29](../../src/canvas/types.ts#L29)
+
+What a program receives each frame. Sizes are in drawing pixels: CSS pixels times the program's `scale`, whatever the resolution chosen in `TCanvasPace`.
 
 ```ts
 type TCanvasFrame = { … }
@@ -158,11 +185,11 @@ Where to draw.
 
 #### `readonly width: number`
 
-Canvas width in pixels.
+Width of the drawing.
 
 #### `readonly height: number`
 
-Canvas height in pixels.
+Height of the drawing.
 
 #### `readonly seconds: number`
 
@@ -192,7 +219,7 @@ Whether the canvas draws continuously; when `false` this frame is the one that s
 
 ## `TCanvasRuntime`
 
-tipo · [src/canvas/types.ts:43](../../src/canvas/types.ts#L43)
+tipo · [src/canvas/types.ts:51](../../src/canvas/types.ts#L51)
 
 The state of one program on one canvas: draws frames and may react to the pointer.
 
@@ -218,7 +245,7 @@ The pointer was pressed at `point`.
 
 ## `TCanvasProgram`
 
-tipo · [src/canvas/types.ts:53](../../src/canvas/types.ts#L53)
+tipo · [src/canvas/types.ts:61](../../src/canvas/types.ts#L61)
 
 A drawing program: a factory of runtimes, plus how it wants to be run. Make it pure so it works on both threads.
 
@@ -248,7 +275,7 @@ Skip clearing between frames, for trails. Default `false`.
 
 ## `TCanvasThread`
 
-tipo · [src/canvas/types.ts:65](../../src/canvas/types.ts#L65)
+tipo · [src/canvas/types.ts:73](../../src/canvas/types.ts#L73)
 
 Where a canvas is being drawn.
 
@@ -260,19 +287,20 @@ type TCanvasThread = 'worker' | 'main'
 
 ## `TCanvasWorkerRequest`
 
-tipo · [src/canvas/types.ts:68](../../src/canvas/types.ts#L68)
+tipo · [src/canvas/types.ts:76](../../src/canvas/types.ts#L76)
 
 Messages the page sends to the worker.
 
 ```ts
 type TCanvasWorkerRequest =
-| { readonly kind: 'start'; readonly canvas: OffscreenCanvas; readonly program: string; readonly size: TCanvasSize; readonly animated: boolean; readonly settings: TCanvasSettings }
+| { readonly kind: 'start'; readonly canvas: OffscreenCanvas; readonly program: string; readonly size: TCanvasSize; readonly animated: boolean; readonly settings: TCanvasSettings; readonly pace?: TCanvasPace }
 | { readonly kind: 'resize'; readonly size: TCanvasSize }
 | { readonly kind: 'pointer'; readonly point: TPoint | undefined }
 | { readonly kind: 'press'; readonly point: TPoint }
 | { readonly kind: 'color'; readonly value: string }
 | { readonly kind: 'animated'; readonly value: boolean }
 | { readonly kind: 'settings'; readonly value: TCanvasSettings }
+| { readonly kind: 'pace'; readonly value: TCanvasPace }
 | { readonly kind: 'stop' }
 ```
 
@@ -280,7 +308,7 @@ type TCanvasWorkerRequest =
 
 ## `TCanvasWorkerResponse`
 
-tipo · [src/canvas/types.ts:79](../../src/canvas/types.ts#L79)
+tipo · [src/canvas/types.ts:88](../../src/canvas/types.ts#L88)
 
 Messages the worker sends back.
 
@@ -292,7 +320,7 @@ type TCanvasWorkerResponse = ({ readonly kind: 'cost' } & TFrameCostReport) | { 
 
 ## `TCanvasReport`
 
-tipo · [src/canvas/types.ts:82](../../src/canvas/types.ts#L82)
+tipo · [src/canvas/types.ts:91](../../src/canvas/types.ts#L91)
 
 What the host reports about a canvas every half second.
 
@@ -307,7 +335,7 @@ type TCanvasReport = TFrameCostReport & {
 
 ## `TCanvasWorkerScope`
 
-tipo · [src/canvas/types.ts:88](../../src/canvas/types.ts#L88)
+tipo · [src/canvas/types.ts:97](../../src/canvas/types.ts#L97)
 
 The part of a worker's global scope that `CanvasUtils.serve` uses.
 
@@ -329,7 +357,7 @@ Sends a message to the page.
 
 ## `TCanvasMountOptions`
 
-tipo · [src/canvas/types.ts:96](../../src/canvas/types.ts#L96)
+tipo · [src/canvas/types.ts:105](../../src/canvas/types.ts#L105)
 
 Options of `CanvasUtils.mount`.
 
@@ -367,6 +395,10 @@ Draw continuously. Default `true`.
 
 Values the program reads in `frame.settings`, such as the color mode. Change them later with `setSettings`.
 
+#### `readonly pace?: TCanvasPace`
+
+Cap on frames per second and resolution of the drawing. Change them later with `setPace`.
+
 #### `readonly colorVariable?: string`
 
 CSS custom property that holds the accent color. Default `--accent`.
@@ -383,7 +415,7 @@ Called when the canvas starts being drawn, with where.
 
 ## `TCanvasMount`
 
-tipo · [src/canvas/types.ts:120](../../src/canvas/types.ts#L120)
+tipo · [src/canvas/types.ts:131](../../src/canvas/types.ts#L131)
 
 A mounted canvas.
 
@@ -401,6 +433,10 @@ Turns continuous drawing on or off.
 
 Replaces the settings the program receives and draws a frame with them, even when not animated.
 
+#### `readonly setPace: (pace: TCanvasPace) => void`
+
+Changes the cap on frames per second and the resolution; a new resolution restarts the program.
+
 #### `readonly dispose: () => void`
 
 Stops drawing, ends the worker and removes the canvas and listeners.
@@ -409,7 +445,7 @@ Stops drawing, ends the worker and removes the canvas and listeners.
 
 ## `CanvasUtils`
 
-classe · [src/canvas/utils.ts:32](../../src/canvas/utils.ts#L32)
+classe · [src/canvas/utils.ts:33](../../src/canvas/utils.ts#L33)
 
 Draws animated canvases off the main thread. `mount` puts a canvas in an element and, when the browser can, hands it to a Web Worker
 (`OffscreenCanvas`) so the drawing never competes with the interface; `serve` is the worker side. The page only sends small
