@@ -2,6 +2,6 @@
 
 _Gerado por `src/.scripts/doc/generate.ts`._ Conta cada símbolo público e cada membro público; `parts.x()` herda o JSDoc de `parts`.
 
-**130/130** documentados (100%).
+**131/131** documentados (100%).
 
 Tudo documentado.

@@ -30,6 +30,22 @@ describe('PointerUtils.offset and FloatingUtils', () => {
 		stop();
 	});
 
+	it('puts a non-modal popover after its anchor in the Tab order and leaves a modal one alone', () => {
+		document.body.innerHTML = '<button id="anchor"></button><div id="content"><button id="inner"></button></div>';
+		const [anchor, content] = [document.getElementById('anchor')!, document.getElementById('content')!];
+		const tab = () => anchor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+		anchor.focus();
+		const stop = FloatingUtils.follow(new Popover({ layers: new LayerStack() }), anchor, content);
+		tab();
+		expect(document.activeElement!.id).toBe('inner');
+		stop();
+		expect(document.activeElement).toBe(anchor);
+		const stopModal = FloatingUtils.follow(new Popover({ modal: true, layers: new LayerStack() }), anchor, content);
+		tab();
+		expect(document.activeElement).toBe(anchor);
+		stopModal();
+	});
+
 	it('places again when the anchor or the content changes size, and stops observing when released', () => {
 		const observed: Element[] = [];
 		let notifySizeChange = () => {};

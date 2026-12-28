@@ -8,4 +8,9 @@ const TABBABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]
  */
 const FOREIGN_LAYER_SELECTOR = '[role="dialog"], [role="menu"], [role="listbox"], [role="tooltip"]';
 
-export { TABBABLE_SELECTOR, FOREIGN_LAYER_SELECTOR };
+/**
+ * @internal
+ */
+const AUTOFOCUS_SELECTOR = '[autofocus], [data-autofocus]';
+
+export { TABBABLE_SELECTOR, FOREIGN_LAYER_SELECTOR, AUTOFOCUS_SELECTOR };

@@ -12,7 +12,7 @@ _Gerado por `src/.scripts/doc/generate.ts` a partir do código-fonte — não ed
 
 ## `FloatingUtils`
 
-classe · [src/floating/utils.ts:4](../../src/floating/utils.ts#L4)
+classe · [src/floating/utils.ts:5](../../src/floating/utils.ts#L5)
 
 Measures elements and keeps popovers placed against their anchors.
 
@@ -34,4 +34,7 @@ The visible area of the window.
 
 Measures `anchor` and `floating` and calls `popover.place` now, on every resize or scroll of the window and whenever
 either element changes size (where `ResizeObserver` exists), so `popover.position()` stays right. Apply the position
-with `position: fixed` and `left`/`top`. Returns the function that stops following.
+with `position: fixed` and `left`/`top`.
+
+A non-modal popover also takes its place in the Tab order, right after `anchor`, and gives the focus back to it on
+release (see `FocusUtils.join`). Returns the function that stops following.
